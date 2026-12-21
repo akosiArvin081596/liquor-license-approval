@@ -1,0 +1,51 @@
+# Local development only. Credentials here are made-up local defaults.
+#   pnpm dev runs the app on the host; `docker compose up -d postgres` starts the DB.
+#   MinIO (T3) and the containerised app are opt-in profiles.
+name: llapp
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: llapp
+      POSTGRES_PASSWORD: llapp
+      POSTGRES_DB: llapp
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U llapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    # Image tag to be pinned by T3 when storage is built.
+    image: minio/minio:latest
+    profiles: ["storage"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-llapp-local}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-llapp-local-only}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - miniodata:/data
+
+  app:
+    build: .
+    profiles: ["app"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://llapp:llapp@postgres:5432/llapp
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  miniodata:
