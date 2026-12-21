@@ -18,7 +18,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "node prisma/seed/index.ts"
+    "db:seed": "node prisma/seed/index.ts",
+    "db:first-admin": "node prisma/seed/first-admin.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -41,6 +42,10 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "autoprefixer": "10.7.1",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",

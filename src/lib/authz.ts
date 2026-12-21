@@ -1,5 +1,5 @@
-import { isRole, WRITER_ROLES, type Role } from "./domain";
-import { getSession } from "./session";
+import { isRole, WRITER_ROLES, type Role } from "./domain.ts";
+import { getSession } from "./session.ts";
 
 // Server-side guards. Every Server Action, Route Handler and protected page
 // calls one of these; src/proxy.ts is only a coarse cookie check.

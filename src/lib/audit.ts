@@ -1,4 +1,4 @@
-import type { Prisma } from "../generated/prisma/client";
+import type { Prisma } from "../generated/prisma/client.ts";
 
 export type AuditEntry = {
   actorId: string | null;

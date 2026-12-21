@@ -4,6 +4,8 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  // Lets the hand-run seed scripts load the client with Node's own TypeScript support.
+  importFileExtension = "ts"
 }
 
 datasource db {

@@ -1,6 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 
-import { PrismaClient } from "../generated/prisma/client";
+import { PrismaClient } from "../generated/prisma/client.ts";
 
 // One client per process; `next dev` reloads modules, so keep it on globalThis.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
@@ -13,4 +13,4 @@ function createClient(): PrismaClient {
 
 export const prisma: PrismaClient = (globalForPrisma.prisma ??= createClient());
 
-export type { Prisma } from "../generated/prisma/client";
+export type { Prisma } from "../generated/prisma/client.ts";
