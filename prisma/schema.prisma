@@ -1,0 +1,284 @@
+// Liquor License Approval · v1 schema (C0 contract).
+// Changes after C0 merges go through a lead contract-amendment PR.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth tables (core + admin + twoFactor plugins). Field names must
+// match the auth config in src/lib/auth.ts.
+// ---------------------------------------------------------------------------
+
+model User {
+  id               String    @id
+  name             String
+  email            String    @unique
+  emailVerified    Boolean   @default(false)
+  image            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  // admin plugin
+  role             String?
+  banned           Boolean?  @default(false)
+  banReason        String?
+  banExpires       DateTime?
+  // twoFactor plugin
+  twoFactorEnabled Boolean?  @default(false)
+
+  sessions   Session[]
+  accounts   Account[]
+  twoFactors TwoFactor[]
+
+  statusEvents       StatusEvent[]      @relation("StatusEventBy")
+  requestsOwned      RegulatorRequest[] @relation("RequestOwner")
+  documentsUploaded  Document[]         @relation("DocumentUploader")
+  auditLogs          AuditLog[]         @relation("AuditActor")
+
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  impersonatedBy String?
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
+}
+
+// ---------------------------------------------------------------------------
+// Domain. Enum values mirror src/lib/domain.ts (a unit test keeps them equal).
+// ---------------------------------------------------------------------------
+
+enum Agency {
+  TTB
+  WA_LCB
+  OR_OLCC
+}
+
+enum ApplicationStatus {
+  draft
+  filed
+  under_review
+  info_requested
+  approved
+  denied
+  withdrawn
+  renewal_due
+  renewed
+}
+
+enum StatusSource {
+  regulator_portal
+  email
+  call
+  counsel
+  internal
+}
+
+enum DeadlineKind {
+  regulator_response
+  renewal
+  filing
+  other
+}
+
+enum ScanStatus {
+  pending
+  clean
+  infected
+  failed
+}
+
+/// A licensed business (e.g. Liquid Legacy, Johnny Rocks).
+model Entity {
+  id           String        @id @default(cuid())
+  name         String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  facilities   Facility[]
+  applications Application[]
+}
+
+/// A premises an approval covers. `state` is a two-letter code.
+model Facility {
+  id           String        @id @default(cuid())
+  entityId     String
+  entity       Entity        @relation(fields: [entityId], references: [id], onDelete: Restrict)
+  name         String
+  state        String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  applications Application[]
+
+  @@index([entityId])
+}
+
+/// One filing with one agency. The regulator portal stays the system of record.
+model Application {
+  id         String            @id @default(cuid())
+  entityId   String
+  entity     Entity            @relation(fields: [entityId], references: [id], onDelete: Restrict)
+  facilityId String?
+  facility   Facility?         @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  agency     Agency
+  permitType String
+  status     ApplicationStatus @default(draft)
+  filedAt    DateTime?
+  decidedAt  DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  statusEvents StatusEvent[]
+  requests     RegulatorRequest[]
+  deadlines    Deadline[]
+  documents    Document[]
+
+  @@index([entityId])
+  @@index([agency, status])
+}
+
+/// Every status change, with where it came from and when it was true.
+model StatusEvent {
+  id            String             @id @default(cuid())
+  applicationId String
+  application   Application        @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  from          ApplicationStatus?
+  to            ApplicationStatus
+  source        StatusSource
+  asOf          DateTime
+  note          String?
+  byId          String
+  by            User               @relation("StatusEventBy", fields: [byId], references: [id], onDelete: Restrict)
+  createdAt     DateTime           @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+/// A question or request from a regulator, and our answer.
+model RegulatorRequest {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  question      String
+  ownerId       String?
+  owner         User?       @relation("RequestOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  dueAt         DateTime?
+  answeredAt    DateTime?
+  answer        String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  documents     Document[]
+
+  @@index([applicationId])
+}
+
+model Deadline {
+  id            String       @id @default(cuid())
+  applicationId String
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  kind          DeadlineKind
+  dueAt         DateTime
+  doneAt        DateTime?
+  note          String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([dueAt])
+  @@index([applicationId])
+}
+
+/// File metadata only; the bytes live in private object storage under `key`.
+model Document {
+  id            String            @id @default(cuid())
+  key           String            @unique
+  name          String
+  type          String
+  size          Int
+  applicationId String
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  requestId     String?
+  request       RegulatorRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  uploadedById  String
+  uploadedBy    User              @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  scanStatus    ScanStatus        @default(pending)
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId])
+}
+
+/// Append-only. A trigger in the first migration rejects UPDATE and DELETE.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  entityType String
+  entityId   String
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+}
