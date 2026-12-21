@@ -1,171 +1,173 @@
-# Liquor License Approval · kickoff plan (requirements + stack proposal)
+# Liquor License Approval · plan (re-scoped: Texas liquor-license lead tool)
 
-Status: **scope and stack approved by Arvin (2026-12-21).**
-- Local git is initialized, with no commits yet.
-- No GitHub repo, code or dependencies exist yet.
-- The C0 plan (`docs/plans/C0-contract.md`) and this slice plan are waiting on Arvin's approval.
-- Users, v1 limits, hosting/repo and launch agencies were answered "yes all" by Arvin on 2026-12-21 (see `docs/decisions.md`).
-Written: 2026-12-20 23:51 ET (2026-12-21 12:51 Manila) by the project lead session. Updated 2026-12-20 23:55 ET (2026-12-21 12:55 Manila) with Arvin's scope answer (see `docs/decisions.md`).
-Tier of this document: LOW (research and planning). The product itself is **HIGH** in most slices (permits, applicant/owner personal data, regulator filings).
+Status: **re-planned 2026-12-21 after Arvin's scope correction; waiting on Arvin's approval** (questions in section 8).
+- The earlier plan (an internal tracker for TTB, WA LCB and OLCC filings) is superseded and stays in git history (`docs/PLAN.md` at b72fa8a).
+- The C0 contract work is on `feat/c0-contract` (draft PR #1), held: no push and no merge until this plan is approved.
+- Written 2026-12-21 by the project lead session. This document is Tier LOW (research and planning). The product's auth and roles stay **HIGH**; the import and search slices are **NORMAL**.
 
 ---
 
 ## 1. Goal
 
-Build an **internal approval tracker** for the federal and state liquor license and permit approvals of Liquid Legacy and Johnny Rocks. It tracks what was filed, where each filing stands, what regulators asked, what is due next, and the supporting documents.
+A web portal that lists **every new Texas liquor license or permit approval in the last 30 days**, with **Harris County and Montgomery County** first and **statewide** coverage. It shows the type (bar, restaurant, liquor store, distributor, with **distributors the priority**), is **searchable by ZIP code and city**, and shows contact details **where the public record has them**. Its purpose is sales outreach for Java Lava in Texas.
 
-Scope was **confirmed by Arvin on 2026-12-21** (relayed by the main command center). His words were "Internal approval tracker". The license lead scraper and the public applicant portal are out of scope.
+The tool only shows public records. It never contacts anyone.
 
 ## 2. Facts (with sources)
 
 ### What the principals have said
-Slack (`liquor`, `"license approval"`, `permit`), Gmail (liquor, license approval, TTB, wholesale permit, Johnny Rocks, LCB, OLCC) and Drive (fullText `liquor`, `license approval`, `Johnny Rocks`, `TTB`, `wholesale permit`, `liquor license`, `license tracker`) were searched read-only on 2026-12-21.
-
-**No principal guidance found on building a "liquor license approval" app.** The related statements found:
-
 | # | Who · when · where | What was said |
 |---|---|---|
-| F1 | John Scaramucich, Obsidian Weekly, 2026-12-19 (Gemini notes, Drive doc `1wDsBiBOKkzFKSgEUu079YOlCuVOYIgsWwRg9ijqilpA`, 00:04:27–00:07:08) | The federal filing for the **national wholesale permit** for the new entity ("liquid legacy") was submitted. The feds asked about the entity's capital, and the attorney is answering. Johnny Rocks got **federal approval for a Washington State facility**, and the **state process** is now under way. The **Oregon** building approval is still pending, with "a lot of questions about the building". |
-| F2 | Alchemy Dev Daily Stand, 2026-10-26 (Gemini notes email to arvin@, Gmail thread `1a1788834532060c`) | "Finalized legal documents for a new liquor distribution company supporting Java Lava." |
-| F3 | Alchemy Dev Daily Stand, 2026-10-02 (Gmail thread `1a0fcd16624c9764`) | A liquor distributor partnership was set up. "The distribution layer can accommodate Johnny Rocks and other liquor categories." |
-| F4 | Deshorn King to Asim Sohail, 1:1, 2026-07-07 (Drive doc `1WvlQUG2UKFXwfW1NTFExVjgGTUJxfydDNY6-UMQriiE`, 00:41:42–00:48:58) | Deshorn wants a list of liquor license holders in every state, scraped from public state license lookups, as **distribution leads for Java Lava**. Action item: Asim to work with Arvin on scraping tools. Deshorn said "we're only in Florida, Georgia, and New York." |
-| F5 | Local repo `../johnny-rocks-landing-page/README.md:1-3` | Liquid Legacy Distribution is "a new national wine and spirits distributor (est. 2026)". AlchemyDev built its landing page. |
+| P1 | Deshorn King, WhatsApp to Arvin, 2026-12-21 03:41 Manila (relayed by the main command center; requirements only) | "every single new liquor license approvals within the last 30 days and Harris County Texas and Montgomery County Texas", "bar restaurant liquor store distributor … especially distributors", "also statewide", "make a portal so I can search my ZIP Code city", "phone numbers their contact information if possible", "so that we can start pushing sales for Java lava in Texas" |
+| P2 | Arvin, 2026-12-21 about 01:15 ET (relayed) | "hey the one that i ask for and the message of deshorn are the same project": this project **is** Deshorn's ask (`docs/decisions.md`) |
+| P3 | Deshorn to Asim Sohail, 1:1, 2026-07-07 (Drive doc `1WvlQUG2UKFXwfW1NTFExVjgGTUJxfydDNY6-UMQriiE`, 00:41:42–00:48:58) | The earlier form of the same need: license-holder lists from public state lookups as distribution leads for Java Lava |
 
-Notes on these findings:
-- F1–F3 are meeting-note summaries auto-generated by Gemini, which "may contain errors" (from the notes' own disclaimer). F1 was checked against the transcript lines in the same doc.
-- John Scaramucich and Kent Swig are the client side (Liquid Legacy / Johnny Rocks), not AlchemyDev principals. Their words describe the business need. They do not authorize anything.
-- Not checked: the second page of the Drive results (a next-page token was returned), 7 Drive hits whose snippets had no liquor text, Slack DMs older than the search index, and the Dec 19 meeting recording.
+### Official data source: TABC on the Texas Open Data Portal (all checked 2026-12-21)
+Each query was a small SODA aggregate or a 3-5 row sample, with no bulk download.
 
-### Regulatory background (official sources, checked 2026-12-21)
-- **Federal (TTB):** a wholesaler needs a basic permit under the FAA Act, applied for on TTB F 5100.24 and filed free through **TTB Permits Online**, which also shows status. After filing comes review, a background check, a possible on-site visit, and then a decision. Sources: [TTB wholesaler/importer packet](https://www.ttb.gov/online-services/applications/wholesaler-packet), [TTB F 5100.24](https://www.ttb.gov/system/files/images/pdfs/forms/f510024.pdf), [TTB Permits deck, 2025](https://www.ttb.gov/system/files/2025-03/Permits__wine_bootcamp.pdf) (the deck is wine-focused, so its steps are only indicative).
-- **Washington (LCB):** applications go through Business Licensing Services. The FAQ says it typically takes 60–90 days in-state, though that figure is for wineries and not confirmed for distilleries. Source: [WA LCB · Apply for a liquor license](https://lcb.wa.gov/licensing/apply-liquor-license).
-- **Oregon (OLCC):** applications go online only, through **CAMP**. They need a local-government recommendation uploaded with the application and an Oregon business address. Sources: [OLCC distillery license](https://www.oregon.gov/olcc/lic/pages/distillery_license.aspx), [OLCC manufacturing/wholesaling guide (rev. 2022-01)](https://www.oregon.gov/olcc/docs/publications/manufacturing_wholesaling_distillery_guide.pdf).
-- Each regulator portal (Permits Online, BLS, CAMP) is the **system of record** for its filing. None of them was found to offer a public API, but this is **not checked**.
+| Dataset | ID | What it holds | Refresh |
+|---|---|---|---|
+| **TABC License Information** | `7hf9-qc9f` | One row per primary license, 129,508 rows. 53 fields, including `license_type` (2-char code), `license_id`, `primary_status`, `license_status`, **`original_issue_date`** ("first issued to the owner"), `current_issued_date`, `expiration_date`, `tier` (Manufacturing / Distribution / Retail / Other), `subordinates` plus flags (`fb` food & beverage, `lh`, `lp`, `sd`…), `trade_name`, `owner`, `address`, `city`, `zip`, `county`, the six `mail_*` fields, `phone`, `application_id`, `application_submission_date` | Daily (rows updated 2026-12-20) |
+| **Pending Original New Primary and Subordinate License Applications** | `mxm5-tdpj` | About 806 new original applications in "Received" / "In Review" status (no renewals): `application_id`, `license_type`, `applicationstatus`, `submission_date`, `trade_name`, `owner`, `address`, `city`, `zip`, `county`, `phone` | Daily (updated 2026-12-20) |
+| TABCLicenses | `kguh-7q9z` | Legacy-number to current-number lookup, with no dates and no phone | Updated 2026-12-20 |
 
-### House context (local repos)
-- House frontend standard: `../FavFan/docs/FRONTEND_STACK.md:9-25`. It pins Next.js 15.5 App Router, React 18.3, TypeScript 5.7, Tailwind 3.4 with dark HSL tokens, `cva` primitives, Tremor v3, TanStack Query v5, lucide-react, system fonts, Vitest and Playwright.
-- Closest full-stack precedent: `../alchemydev-crm/CLAUDE.md`. It uses Next.js 16 with Server Actions, Better Auth (org plugin), Prisma 7 + Postgres with RLS, Vitest + Playwright, and Docker → VPS.
-- Next.js/FastAPI split precedent: `../dox-rebuild/CLAUDE.md`, which locked Next 15 + FastAPI + Postgres on 2026-07-11.
-- Next.js upstream: 16.5 is current stable (2026-12-02), 16 LTS runs through late 2028, and Next 17 drops webpack in early 2027. Source: [nextjs.org/blog](https://nextjs.org/blog), [Next.js 16.5](https://nextjs.org/blog/next-16-5).
+Sources:
+- Metadata: https://data.texas.gov/api/views/7hf9-qc9f.json and https://data.texas.gov/api/views/mxm5-tdpj.json
+- API endpoint: `https://data.texas.gov/resource/<id>.json`
+- Catalog: https://api.us.socrata.com/api/catalog/v1?domains=data.texas.gov&q=TABC
+
+What the data supports:
+- **"New in the last 30 days" can be derived.** Use `original_issue_date`, which is separate from `current_issued_date` (renewals).
+  - Since 2026-11-21: **518** new statewide, **69** in Harris, **9** in Montgomery.
+  - For comparison, 1,553 rows had only a renewal in the same window.
+  - Not checked: whether a change of owner gets a new `original_issue_date`.
+- **County, city and ZIP are filterable.** `county` holds plain names ("Harris", "Montgomery"). ZIP comes as 5 or 9 digits. Out-of-state licensees have no county (118,801 of 129,508 rows do have one).
+- **No public phone or email.** `count(phone)` is **0 of 129,508** in `7hf9`, and the `mxm5` metadata says its `phone` field is null. There is no email field. The public contact data is the trade name, the owner, the premises address and the mailing address.
+- **API access:**
+  - The Socrata SODA API is the only official bulk access found.
+  - Without an app token, requests share an IP pool and may get HTTP 429. With an `X-App-Token` header they are not throttled unless abusive ([Socrata app tokens](https://dev.socrata.com/docs/app-tokens.html), no date).
+  - The Socrata/Tyler terms of service text was **not checked** (the pages did not load).
+- **The TABC Public Inquiry tool** (https://apps.tabc.texas.gov/publicinquiry/) builds lists by location, type, status or original issue date.
+  - TABC's site policies forbid circumventing security features or "use … other than as intended" ([TABC Site Policies](https://www.tabc.texas.gov/about-us/tabc-site-policies/), no date).
+  - **Not used**: the open-data API covers the same records without scraping.
+
+### TABC license types mapped to Deshorn's categories
+Source: [TABC license and permit descriptions](https://www.tabc.texas.gov/licensing/license_and_permit_description.asp) (no date).
+
+| Category | Codes | Notes |
+|---|---|---|
+| **Distributor / wholesaler** (priority) | BB General Distributor, BC Branch Distributor (beer); W Wholesaler (spirits and wine); X General Class B Wholesaler (wine) | The dataset tags these as `tier` = "Distribution". Subordinate permits: LP Local Distributor, SD Brewer's Self-Distribution |
+| **Bar / on-premise** | MB Mixed Beverage, BG Wine and Malt Beverage Retailer, BE Retail Dealer On-Premise, N / NB Private Club, NE Private Club Exemption | |
+| **Restaurant** | MB or BG **with** the FB Food and Beverage Certificate | There is no separate restaurant license type. Detected from the `fb` flag and `subordinates` |
+| **Liquor / package store** | P Package Store, Q Wine-Only Package Store, BQ Wine and Malt Off-Premise, BF Retail Dealer Off-Premise | |
+| Manufacturer / other | BW, G, D, DS, BN, S, NT, CD, J/JD, AW, C, PR, ET | Shown as "Other". Filterable, not the default view |
+
+In the last 30 days the new licenses in Harris and Montgomery were MB 31, BG 15, Q 10, BQ 8, P 5, NT 5, BF 2, W 1 and D 1.
+
+### Outreach rules to flag (general information, not legal advice; counsel to confirm)
+- **Texas Public Information Act:** an agency "may not inquire into the purpose" of a request (Gov't Code §552.222(b), https://tcss.legis.texas.gov/resources/GV/htm/GV.552.htm). No provision limiting commercial use of this data was found. About the last 15K characters of the chapter were **not checked**.
+- **TCPA, 47 CFR 64.1200** (read on the LII mirror, https://www.law.cornell.edu/cfr/text/47/64.1200, amended 2026-10-26; the official eCFR is **not checked**):
+  - Autodialed or prerecorded calls and texts to cell phones need prior express consent, with no B2B exception; telemarketing of that kind needs written consent.
+  - The national Do-Not-Call list covers residential subscribers (and wireless numbers).
+  - Calls only 8am–9pm.
+  - Keep an internal do-not-call list and honor requests within 10 business days.
+- **Texas no-call (Bus. & Com. Code ch. 304):** calls to a business are exempt unless the business asked not to be called (§304.004(3), https://tcss.legis.texas.gov/resources/BC/htm/BC.304.htm).
+- **Texas telemarketing registration (ch. 302):** a certificate is required (§302.101), with an exemption for selling to a business that resells (§302.056, https://tcss.legis.texas.gov/resources/BC/htm/BC.302.htm). That likely fits selling to licensed retailers and distributors; counsel to confirm.
+- **CAN-SPAM:** "no exception for business-to-business email". Requires honest headers, an ad disclosure, a physical address, and an opt-out honored within 10 business days ([FTC guide](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business), edited Jan 2024).
+
+### House context
+- C0 on `feat/c0-contract` (local head b72fa8a, remote 7dad67c) contains:
+  - Next 16 + Better Auth with **required TOTP** (including the before-hook that refuses `/admin/*` without enrolled 2FA), invite-only accounts, roles and guards
+  - Prisma 7 + Postgres 16 with the append-only `AuditLog` trigger
+  - the house design system, the app shell, CI, Docker, and Vitest/Playwright tests
+- Local checks were green on 2026-12-21: typecheck, lint, 29 unit tests, build, 7 e2e. CI has never run, because the push needs the GitHub `workflow` scope (Arvin's step).
 
 ## 3. Assumptions (each to be confirmed)
-
 | # | Assumption | How to confirm |
 |---|---|---|
-| A1 | The app is an **internal approval tracker** for Liquid Legacy / Johnny Rocks filings (F1), not the lead scraper in F4 and not a public applicant portal. | **Confirmed** by Arvin 2026-12-21: "Internal approval tracker" (`docs/decisions.md`) |
-| A2 | Single client at launch: one organization with several entities (Liquid Legacy, Johnny Rocks) and facilities. | Follows from A1; check with the principal (Question 1) |
-| A3 | Users are internal staff plus the client's people, possibly including outside counsel. That means a few dozen users, not the public. | Question 1 |
-| A4 | The app **does not file** with TTB, WA LCB or OLCC. People file on the regulator portal and record the result here. | Question 3 |
-| A5 | The app **tracks fees and capital figures** as recorded facts and **takes no payments**. | Question 3 |
-| A6 | Documents will include sensitive personal and financial data, such as bank statements (F1), owner IDs and background-check forms. | Treated as HIGH regardless |
+| A1 | "New approval" means a license whose `original_issue_date` is in the window. Renewals are excluded. Pending new applications are shown separately as "coming soon". | Question 4 |
+| A2 | Users are Deshorn and his sales team, a handful of people, not the public. | Question 3 |
+| A3 | Phone numbers are not in the official data, so v1 shows the trade name, owner, premises and mailing address, plus a link to the TABC record. | Question 2 |
+| A4 | One daily import is enough, since the source refreshes daily. | Settled by the source cadence |
+| A5 | Owner names can be individuals (sole proprietors). They are public records, but they stay out of the repo, tests, logs and reports. Fixtures use made-up rows. | Data rule, no question |
 
 ## 4. Options
 
-### 4a. Product scope: **decided 2026-12-21**
-- **Chosen: internal approval tracker.** It covers entities, facilities, applications per jurisdiction, status timeline, regulator questions, deadlines and renewals, and a document vault.
-- **Parked (out of scope):** the public license lead finder (F4) and the applicant-facing approval portal. Either one would need its own plan and Arvin's go-ahead. Nothing in this project builds toward them.
-
-### 4b. Stack: **approved 2026-12-21** ("Approve the stack"; see `docs/decisions.md`)
-
-**Recommended: one full-stack Next.js app.**
-
-| Layer | Choice | Why |
+| | Option | Trade-offs |
 |---|---|---|
-| Frontend | House standard: Next.js App Router + TypeScript + Tailwind (dark tokens) + `cva` primitives + TanStack Query v5 + Tremor v3 + lucide-react | This is the house default (`FavFan/docs/FRONTEND_STACK.md`). Version: the house pins Next 15.5, but Next 16 LTS is current upstream. See Question 2. |
-| Backend | Next.js Route Handlers + Server Actions with zod validation, plus a small worker for deadline reminders (node-cron or pg-boss) | The app is CRUD and workflow with no heavy compute. One deployable keeps it simple. It is the proven pattern in `alchemydev-crm`. |
-| Auth | Better Auth: email + password, **TOTP 2FA required**, roles (owner, staff, counsel read-only) | Already in house use (`alchemydev-crm`). 2FA because the data includes financial and identity documents. |
-| Database | PostgreSQL 16 + Prisma; an append-only `audit_log` table | Relational status workflow, house precedent, and RLS available if tenancy comes later. |
-| Files | Private S3-compatible bucket (Cloudflare R2, or MinIO on the VPS) with server-side encryption, short-lived signed URLs and no public objects | Documents never sit on the app disk and never get public links. |
-| Hosting | Docker on an AlchemyDev VPS behind nginx + TLS, with separate staging and production; Postgres backups nightly, encrypted, kept off-box | House deploy pattern (CRM). Decided: the CRM's VPS (`srv1292086`), built off-box on GitHub runners; a runner for this repo is **not checked** (D1 plan). |
-| Tests | Vitest (unit, server actions) and Playwright (e2e); CI on GitHub Actions within the free minutes | House standard; $0 spend per the global rules. |
+| **A (recommended)** | **Reuse C0, plus a daily import into Postgres and a search portal.** A small server-side job pulls `7hf9-qc9f` and `mxm5-tdpj` through SODA into a `License` / `PendingApplication` table, keyed by `license_id` / `application_id`, with an `ImportRun` log. The portal queries Postgres. | Fast filters and saved "as of" history (the source only holds current state), and the portal keeps working when Socrata is slow. Reuses the auth, 2FA, audit, shell and CI already built. Cost: one scheduled job, decided in D1. Needs no new package (native `fetch`). |
+| B | Live proxy: each search queries SODA directly, with no copy of the data | Less code and no job. But every search depends on Socrata's uptime and throttling, there is no history of what was new on a past day, and it is harder to tag categories consistently. |
+| C | No app: a daily CSV or Google Sheet emailed to Deshorn | Quickest. Fails "make a portal so I can search my ZIP Code city" (P1), and it sends data (a send needs Arvin's yes). |
 
-**Alternatives considered**
-- **B. Next.js frontend + FastAPI backend + Postgres** (the `dox-rebuild` pattern). Python only pays off for scraping or document OCR/AI parsing. Scraping is now out of scope and OCR is not asked for. The cost is two services, an OpenAPI client and more to deploy. Not recommended.
-- **C. Next.js + Supabase** (managed Postgres, auth and storage). Fastest to stand up. The costs are a new vendor holding personal and financial documents, a split between Supabase auth and the house Better Auth pattern, and a monthly bill. Not recommended unless Arvin wants managed hosting.
+**Stack:** the approved stack still fits (Next.js 16, Better Auth, Prisma, the Postgres client). Changes:
+- The **S3/MinIO file storage is no longer needed**; drop it.
+- A **scheduled import** is needed. Recommended: a `pnpm import:tabc` script in the repo, run once a day by a timer on the VPS, settled in the D1 plan.
+- GitHub Actions cron is **not recommended**: it would spend Actions minutes, and spend stays $0.
 
-## 5. Slice plan (stack approved; waiting on Arvin's approval of this plan and of `docs/plans/C0-contract.md`)
+### Reuse of C0
+| Keep | Drop or replace |
+|---|---|
+| Better Auth sign-in, required TOTP, the admin 2FA gate, invite-only accounts, `safeNext`, the proxy, page guards | The `counsel` role. Roles become `admin` and `staff` (Question 3) |
+| `AuditLog` with its trigger, and `writeAudit()` | Tracker models: `Entity`, `Facility`, `Application`, `StatusEvent`, `RegulatorRequest`, `Deadline`, `Document` (plus their domain enums and seed stubs) |
+| Design system, app shell, nav component, CI, Dockerfile, e2e harness | Stub routes `/applications`, `/applications/[id]`, `/deadlines`, and the documents and deadlines panel slots |
+| `docker-compose` Postgres | The MinIO service (`storage` profile) |
+| | **Add:** `License`, `PendingApplication`, `ImportRun` models; routes `/` (new this month), `/search`, `/pending`, `/admin/users` |
 
-**Working model** (Arvin, 2026-12-21, relayed by the main command center; see `docs/decisions.md`):
-- The lead plans every task.
-- Separate task sessions build them, one session per task, each in its own worktree with its own draft PR.
-- Sessions may edit the same file when the plan says which part each one owns.
-- Shared foundations go in a contract commit first.
+## 5. Slice plan (after Arvin approves this plan)
+
+**Working model** (Arvin, 2026-12-21; `docs/decisions.md`):
+- The lead plans and writes the contract commit.
+- One task session per task, each in its own worktree with its own draft PR.
 - The lead merges per tier.
 
-The slices are tightened for the internal tracker. They cover what the Dec 19 meeting describes:
-- the federal wholesale basic permit for the Liquid Legacy entity, which is filed and has a TTB question on capital;
-- Johnny Rocks' Washington facility, which has federal approval and a state process under way;
-- the Oregon building approval, which is pending with many regulator questions.
-
-Out of scope: scraping public license lists, a public applicant portal, filing with or writing to regulator portals, and payment processing.
-
-### 5.1 Step 0: contract commit (C0)
-
-- **Who:** the lead, in a worktree. Tier **HIGH**, because it carries auth and the schema for permit and personal data.
-- **Before code:** a plan file, `docs/plans/C0-contract.md`, with a rollback, approved by Arvin through the main command center. It is written and waiting on that approval.
-- **Root commit:** the repo has no commits yet, and the rules forbid committing to `main` directly. Once C0 is approved, the lead creates the private repo `abedubas-alchemydev/liquor-license-approval` **with a README**, so GitHub makes the root commit on `main`. Then `git fetch` here, and C0 starts in a worktree on `feat/c0-contract`. Until then C0 cannot start, because a worktree needs a commit to branch from.
-- **After merge:** C0 lands on `main` before any task session starts. After that, only the lead changes the files C0 owns. A task that needs one of them changed asks the lead for a contract amendment (a small lead PR, merged first).
-
-| Area | Files C0 creates and **owns** | Content |
-|---|---|---|
-| Repo + tooling | `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `.github/workflows/ci.yml`, `docker-compose.yml`, `Dockerfile`, `.env.example` | Next 16 LTS (approved), pnpm, lint, unit tests and e2e running in CI on draft PRs; local Postgres + MinIO |
-| Design system | `tailwind.config.ts`, `src/app/globals.css`, `src/lib/cn.ts`, `src/components/ui/*` | House tokens and `cva` primitives copied from FavFan (button, card, badge, input, select, dialog, table, tabs) |
-| Schema | `prisma/schema.prisma`, the first migration | Every v1 model: Better Auth tables; `User.role` (`admin`, `staff`, `counsel`); `Entity`; `Facility`; `Application` (agency, permitType, status, filedAt, decidedAt); `StatusEvent` (from, to, source, asOf, by); `RegulatorRequest` (question, ownerId, dueAt, answeredAt, answer); `Deadline` (kind, dueAt, applicationId, doneAt); `Document` (key, name, type, size, applicationId, requestId, uploadedBy, scanStatus); `AuditLog` (append-only, enforced by a DB trigger) |
-| Shared types | `src/lib/domain.ts` | Enums and zod schemas for agency, permit type, status, the allowed status transitions, and role |
-| Data + audit | `src/lib/db.ts`, `src/lib/audit.ts` | Prisma client; `writeAudit()`, which every server write calls inside its transaction |
-| Auth wiring | `src/lib/auth.ts`, `src/lib/authz.ts`, `src/app/api/auth/[...all]/route.ts`, `src/app/(auth)/sign-in/page.tsx`, `src/proxy.ts` | Better Auth with email + password, required TOTP, no public sign-up; guards `requireUser`, `requireRole`, `requireWriter` (counsel is read-only), with tests that fail first |
-| Routes + shell | `src/app/(app)/layout.tsx` (nav), and a stub `page.tsx` for `/`, `/applications`, `/applications/[id]`, `/deadlines`, `/admin/users` | The nav links every route, so no task session edits the nav |
-| Panel slots | `src/components/documents/documents-panel.tsx`, `src/components/deadlines/deadlines-panel.tsx` (stubs) | The application detail page renders these. Their owners fill them in without touching the detail page. |
-| Seed | `prisma/seed/index.ts` plus empty `prisma/seed/{applications,documents,deadlines,users}.ts` | Each task fills only its own seed file, with made-up data only |
-
-C0 is done when:
-- `next build`, lint, unit tests and e2e pass in CI;
-- the authz guard tests fail on the old code and pass after;
-- the audit trigger rejects UPDATE and DELETE;
-- the one HIGH review gives GO.
-
-### 5.2 Task sessions, after C0 is merged
-
-- **Sessions:** each task is its own session, started by the lead with `start_session` ("user_asked", `use_worktree: true`, "fresh", with a full brief), named `<Status> · Liquor License · <task>`. Model: Opus 5.5 · high.
-- **Plans first:** each HIGH task gets its own plan file under `docs/plans/`, approved by Arvin before its session starts.
-- **Merging:** the lead merges HIGH PRs one at a time, on green CI plus review GO.
-
-| Task | Session | Tier | Owns (files / part) | Done means |
+| Slice | Tier | Who | Owns | Done means |
 |---|---|---|---|---|
-| T1 Accounts | `· Liquor License · accounts` | HIGH | `src/app/(app)/admin/**`, `src/server/users/**`, `prisma/seed/users.ts`, `e2e/admin.spec.ts` | An admin invites a user, sets a role and deactivates them; 2FA enrollment is required at first sign-in; tests for every role, including counsel being denied writes |
-| T2 Tracker | `· Liquor License · tracker` | HIGH | `src/app/(app)/applications/**` (board, detail, forms), `src/server/applications/**`, `src/server/requests/**`, `src/components/applications/**`, `prisma/seed/applications.ts`, `e2e/applications.spec.ts` | Board grouped by status, filtered by entity and agency; the detail page shows the timeline, open regulator requests and next deadline; each status change records its source and "as of" date, only along an allowed transition, with an audit row; e2e at two widths |
-| T3 Documents | `· Liquor License · documents` | HIGH | `src/components/documents/**` (including the panel slot), `src/server/documents/**`, `src/lib/storage.ts`, `prisma/seed/documents.ts`, `e2e/documents.spec.ts` | Upload to the private bucket with type and size limits and a malware-scan status; downloads only through a short-lived signed URL; every view and download audit-logged; security review GO |
-| T4 Deadlines | `· Liquor License · deadlines` | HIGH | `src/app/(app)/deadlines/**`, `src/components/deadlines/**` (including the panel slot), `src/server/deadlines/**`, `src/worker/reminders.ts`, `prisma/seed/deadlines.ts`, `e2e/deadlines.spec.ts` | Deadline list and calendar; in-app reminders only; the reminder job is idempotent and tested; no emails |
-| T5 Overview | `· Liquor License · overview` | LOW | `src/app/(app)/page.tsx`, `src/components/overview/**` | Counts by status and agency and days in review, read-only; visual check at two widths |
+| **C0 trim** (on `feat/c0-contract`) | HIGH (auth and schema) | Lead, inline | Schema and migration, `src/lib/domain.ts`, routes and nav, seed stubs, `docs/plans/C0-contract.md` (revised, approved by Arvin first) | Tracker parts removed; `License`, `PendingApplication`, `ImportRun` added; stubs for `/`, `/search`, `/pending`; CI green; the one HIGH review GO; squash-merge |
+| T1 Accounts | HIGH | Task session | `src/app/(app)/admin/**`, `src/server/users/**`, `e2e/admin.spec.ts` | Admin invites, sets the role and deactivates; tests per role |
+| T2 TABC import | NORMAL | Task session | `src/server/import/**`, `scripts/import-tabc.ts`, the category mapping in `src/lib/categories.ts`, `prisma/seed/licenses.ts` | Paged SODA pull of both datasets; idempotent upsert (a re-run changes nothing); an `ImportRun` row with counts and errors; category mapping per section 2; unit tests on made-up fixtures, including the renewal-vs-new rule |
+| T3 Search portal | NORMAL | Task session | `src/app/(app)/page.tsx`, `src/app/(app)/search/**`, `src/app/(app)/pending/**`, `src/components/leads/**`, `e2e/leads.spec.ts` | Default view: new in the last 30 days in Harris and Montgomery, distributors first. Filters: county (Harris / Montgomery / statewide), window, category, ZIP, city, name. A detail view with address, mailing address, owner and a link to the TABC record. Every row labeled "Source: TABC, as of <import date>". e2e at two widths |
+| T4 Export | NORMAL | Task session (after T3) | `src/app/api/export/**`, `src/server/export/**` | CSV of the current filter; each export audit-logged (who, filter, row count); an outreach-rules notice on the page (section 2) |
+| D1 Deploy | HIGH | Its own plan file | Workflows and server config | Staging and production on the CRM VPS, built off-box, plus the daily import timer, `trustedProxies` for the rate limit, and a Socrata app token if approved |
 
-- **No shared edits:** no two tasks edit the same file. The detail page belongs to T2. T3 and T4 render into it only through the panel slots that C0 created.
-- **Waves:** HIGH PRs merge one at a time and need review capacity on the same day. **Wave 1** is T1 + T2. **Wave 2** is T3 + T4 + T5, started when wave 1 is in review.
-- The flag-off rule applies to HIGH slices that reach production. No production deploy happens without Arvin's yes.
-- **D1 Deploy pipeline** (HIGH, its own plan file, after C0): staging and production on the CRM's VPS, image built on GitHub runners and pushed to GHCR, pulled by a self-hosted runner registered to this repo (the CRM's own runner belongs to another account; not checked). Copies the build-off-box pattern from `alchemydev-crm/.github/workflows/deploy.yml` (lines 12-15, 61).
+Waves:
+- **Wave 1:** T1 + T2, after C0 merges.
+- **Wave 2:** T3, then T4.
+- **D1** is planned while wave 2 runs.
+
+No two tasks edit the same file. C0 owns the nav and the schema.
 
 ## 6. Verification
-- Every behaviour change ships with a test that fails on the old code (NORMAL/HIGH).
-- HIGH slices get one fresh correctness + security review, with High or Medium findings blocking.
-- Seed and test data are made up. No real permit, bank or identity data goes in the repo, PRs or CI.
+- Import: a unit test per mapping rule and for "new vs renewal" (it must fail on a mapping that counts renewals); a re-run of the import on the same fixtures writes nothing new.
+- Portal: e2e for the default view, each filter, and ZIP/city search, using made-up seeded rows; a visual check at 1280 and 390 px.
+- Auth: the existing failing-first tests stay (admin 2FA gate, `safeNext`, guards).
+- After D1: one read-only check that the staging import count matches a SODA `count(*)` for the same filter.
 
 ## 7. Risks and rollback
-- **Scope creep toward the parked products** (scraper, public portal): each one needs its own plan and Arvin's yes.
-- **Sensitive documents** (bank statements, IDs): mitigated by private encrypted storage, signed URLs, required 2FA, an audit log and no public links. Rollback: storage stays private, and a key can be revoked.
-- **Treating the app as the record of truth:** the regulator portals stay the system of record. The UI labels each status with its source and "as of" date.
-- **Version drift** (house Next 15.5 vs upstream 16 LTS): settled once in Question 2 and pinned in the repo.
-- Rollback for any deploy: the previous Docker image tag plus the DB migration down-path, tested on staging first.
+- **No phone numbers in the official data:** the biggest gap against "phone numbers … if possible". v1 shows only what is public; a phone source needs its own decision (Question 2).
+- **Category mapping errors:** the mapping lives in one file with tests; unknown codes show as "Other" and never drop.
+- **Source changes** (field renames, outages): the import logs and fails loud, never writes partial rows, and the portal shows the last good "as of" date.
+- **Outreach misuse:** the tool does not dial, text or email. The page states the TCPA / CAN-SPAM / Texas rules, and compliance stays with the client.
+- **Personal data in owner names:** names stay out of the repo, logs, PRs and reports; exports are audit-logged.
+- **Rollback:** the import only writes this app's own tables, so a bad run is reverted by re-running from the source. Deploys roll back to the previous image tag (D1).
 
-## 8. Questions for Arvin
+## 8. Questions for Arvin (numbered, recommendation first)
+1. **Approve this re-plan (Option A: reuse C0 + daily TABC import + search portal; slices C0 trim, T1–T4, D1)?** Recommend **yes**. On the yes, the lead writes the revised `docs/plans/C0-contract.md` (HIGH) for approval before any code.
+2. **Phone numbers:** TABC publishes none (0 of 129,508). Recommend **v1 without phones**: show the trade name, owner, addresses and a TABC link, and ask Deshorn if that is enough. A business-listing lookup (for example the Google Places API) would be a new paid vendor with caching limits, and needs its own plan and ask. No people-data enrichment.
+3. **Users and roles:** recommend **invite-only with required 2FA kept, roles `admin` and `staff`, `counsel` dropped**. Deshorn's team are `staff`.
+4. **"New approval" rule:** recommend **`original_issue_date` in the last 30 days** (window adjustable), with renewals excluded and pending new applications on their own "Pending" page.
+5. **Branch `feat/c0-contract` and draft PR #1:** recommend **keep and trim**:
+   - one more commit drops the tracker parts and adds the lead-tool schema, on the revised C0 plan;
+   - push once the `workflow` scope is added;
+   - then CI, the one HIGH review, and squash-merge.
 
-### Answered
-- **Scope** (was Q1): "Internal approval tracker", Arvin, 2026-12-21, relayed by the main command center. Recorded in `docs/decisions.md`.
-- **Stack** (Q2): "Approve the stack", Arvin, 2026-12-21, relayed by the main command center. Recorded in `docs/decisions.md`. It covers Next.js 16, Better Auth, Prisma and the Postgres client only.
-- **Principal and users, v1 limits, hosting and repo, launch agencies** (Q1, Q3, Q4, Q5): "yes all", Arvin, 2026-12-21, relayed by the main command center. Deshorn is principal; staff and read-only counsel, invite-only; no filing with regulator portals and no payments; the CRM's VPS and `abedubas-alchemydev/liquor-license-approval`; TTB, WA LCB and OLCC. Recorded in `docs/decisions.md`.
+   Closing it would throw away the reviewed-ready auth, 2FA gate, audit and CI work.
+6. **Socrata app token:** recommend **yes, before D1**. It is free but needs a data.texas.gov account, which is Arvin's step (accounts and keys). It is stored as a server secret. One daily import works without it, at some risk of throttling.
+7. **Project CLAUDE.md facts** (scope, out-of-scope list, systems of record, data rules) now describe the old tracker. Recommend **yes to updating them**; the lead stages the change and the command center applies it on Arvin's yes.
+8. **GitHub `workflow` scope** for abedubas-alchemydev: already a yes; still Arvin's step (`gh auth refresh -h github.com -s workflow`). Needed before the C0 push.
 
-### Settled by default, no question needed
-- **Look** (was Q8): an internal tool uses the house violet/cyan dark theme (house standard, `FavFan/docs/FRONTEND_STACK.md`). The Liquid Legacy brand can be added later as a token swap if Arvin asks.
-
-### Open (numbered, recommendation first)
-1. **Approve the C0 plan** (`docs/plans/C0-contract.md`) **and this slice plan** (section 5, including the D1 deploy slice). **Recommend yes.** C0 is HIGH: on the yes, the lead creates the repo under `abedubas-alchemydev` and starts C0 in a worktree.
-2. **Packages beyond the approved core, for C0:** see `docs/plans/C0-contract.md` § Dependencies (house frontend packages plus test tools). **Recommend yes.** Task-specific packages (S3 SDK, malware scanner, job queue, Tremor) are asked for with each task's plan.
-3. **Instruction files and guards:** apply the staged project CLAUDE.md, guard config and settings, which the main command center holds. Per the global rule, the command center applies them on Arvin's yes, and guard files also ask for his Touch ID. Includes which Touch ID helper path the guard uses. **Recommend yes.**
+## 9. Not checked
+- The Socrata/Tyler terms of service text, and whether data.texas.gov has its own data-use page.
+- The official eCFR text of 47 CFR 64.1200 (the LII mirror was used), and FCC guidance on business wireless numbers and DNC.
+- Whether a change of ownership gives a new `original_issue_date`.
+- The TABC Public Inquiry page itself (it redirect-looped). It is not used.
+- The 2021 TABC license-types PDF (unreadable); the HTML page was used instead.
