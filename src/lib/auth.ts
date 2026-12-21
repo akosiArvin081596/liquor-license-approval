@@ -1,10 +1,11 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin, twoFactor } from "better-auth/plugins";
 
-import { prisma } from "./db";
-import { ac, roles } from "./permissions";
+import { prisma } from "./db.ts";
+import { ac, roles } from "./permissions.ts";
 
 export const APP_NAME = "Liquor License Approval";
 
@@ -16,6 +17,22 @@ export const auth = betterAuth({
     // Invite-only: accounts are created by an admin (or the seed), never by sign-up.
     disableSignUp: true,
     minPasswordLength: 12,
+  },
+  hooks: {
+    // The admin plugin checks role only. TOTP is required for everyone, so a
+    // session whose user has not enrolled may not reach admin endpoints, and
+    // nobody may switch two-factor off (an admin resets it instead).
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/two-factor/disable") {
+        throw new APIError("FORBIDDEN", { message: "Two-factor is required" });
+      }
+      if (ctx.path.startsWith("/admin/")) {
+        const session = await getSessionFromCtx(ctx);
+        if (session && session.user.twoFactorEnabled !== true) {
+          throw new APIError("FORBIDDEN", { message: "Two-factor enrollment required" });
+        }
+      }
+    }),
   },
   plugins: [
     twoFactor({ issuer: APP_NAME }),
