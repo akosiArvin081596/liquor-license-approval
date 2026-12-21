@@ -4,10 +4,11 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { nextCookies } from "better-auth/next-js";
 import { admin, twoFactor } from "better-auth/plugins";
 
+import { APP_NAME } from "./app.ts";
 import { prisma } from "./db.ts";
 import { ac, roles } from "./permissions.ts";
 
-export const APP_NAME = "Liquor License Approval";
+export { APP_NAME };
 
 export const auth = betterAuth({
   appName: APP_NAME,

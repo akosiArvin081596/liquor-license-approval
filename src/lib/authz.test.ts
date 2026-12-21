@@ -15,13 +15,14 @@ const staffNo2fa = session({ id: "u-new", role: "staff", twoFactorEnabled: false
 const noRole = session({ id: "u-norole", role: null, twoFactorEnabled: true });
 const bannedStaff = session({ id: "u-banned", role: "staff", twoFactorEnabled: true, banned: true });
 
-async function expectRefused(p: Promise<unknown>, status: 401 | 403) {
+async function expectRefused(p: Promise<unknown>, status: 401 | 403, code?: string) {
   const err = await p.then(
     () => null,
     (e: unknown) => e,
   );
   expect(err).toBeInstanceOf(AuthzError);
   expect((err as InstanceType<typeof AuthzError>).status).toBe(status);
+  if (code) expect((err as InstanceType<typeof AuthzError>).code).toBe(code);
 }
 
 beforeEach(() => getSession.mockReset());
@@ -29,7 +30,7 @@ beforeEach(() => getSession.mockReset());
 describe("anonymous", () => {
   it("is refused by every guard with 401", async () => {
     getSession.mockResolvedValue(null);
-    await expectRefused(requireUser(), 401);
+    await expectRefused(requireUser(), 401, "unauthenticated");
     await expectRefused(requireWriter(), 401);
     await expectRefused(requireRole("admin"), 401);
     await expectRefused(requireRole("staff", "counsel"), 401);
@@ -39,7 +40,7 @@ describe("anonymous", () => {
 describe("two-factor is required", () => {
   it("a session whose user has not enrolled TOTP is refused everywhere", async () => {
     getSession.mockResolvedValue(staffNo2fa);
-    await expectRefused(requireUser(), 403);
+    await expectRefused(requireUser(), 403, "needs_2fa");
     await expectRefused(requireWriter(), 403);
     await expectRefused(requireRole("staff"), 403);
   });
@@ -61,7 +62,7 @@ describe("roles", () => {
   it("staff can write but is refused by requireRole('admin')", async () => {
     getSession.mockResolvedValue(staff);
     await expect(requireWriter()).resolves.toMatchObject({ role: "staff" });
-    await expectRefused(requireRole("admin"), 403);
+    await expectRefused(requireRole("admin"), 403, "forbidden");
   });
 
   it("admin passes every guard", async () => {
