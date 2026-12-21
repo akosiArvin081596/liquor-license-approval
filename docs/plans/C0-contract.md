@@ -102,11 +102,13 @@ All test data is made up.
 
 ## 7. Dependencies (beyond the approved core: PLAN Question 7)
 - **Approved core:** `next@16`, `react`, `react-dom`, `better-auth`, `prisma`, `@prisma/client`, and the Postgres client (`pg` plus `@prisma/adapter-pg`).
-- **Asking for C0:**
+- **Asking for C0** (approved 2026-12-21, "Approve C0"):
   - Styling: `tailwindcss@3.4`, `postcss`, `autoprefixer`, `tailwindcss-animate`.
   - Component helpers: `class-variance-authority`, `clsx`, `tailwind-merge`, `@radix-ui/react-slot`, `@radix-ui/react-dialog`, `@radix-ui/react-select`, `@radix-ui/react-tabs`.
+    - `@radix-ui/react-select` was approved but is **not installed**: the house `Select` is a styled native `<select>` (FavFan), so the package would sit unused.
   - App libraries: `lucide-react`, `@tanstack/react-query@5`, `zod`.
   - Dev and test: `typescript`, `eslint`, `eslint-config-next`, `vitest`, `@playwright/test`.
+- **Dev-only type packages** (approved 2026-12-21, "Yes, go ahead"), pinned as devDependencies: `@types/react@19.3.4`, `@types/react-dom@19.3.0`, `@types/node@24.19.5` (the 24 line, to match `.nvmrc`), `@types/pg@8.23.1`.
 - **Asked for later, with their tasks:** the S3 SDK + presigner (T3), a malware scanner (T3), a job queue (T4), and Tremor + Recharts (T5). Tremor v3 support for React 19 is **not checked**.
 
 ## 8. Review gate
