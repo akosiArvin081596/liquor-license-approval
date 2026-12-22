@@ -94,6 +94,10 @@ Nothing else outside the hooks block changes. Whichever of T1 and D1 merges seco
 - **Low 5:** edit 4 above.
 - **Low 6** (an API write and its audit row are not atomic): accepted. It goes to the task list.
 
+### 4.1c Second fix round (re-review at 5c2c4cc: new Medium; needs Arvin's yes before push)
+- **The Medium:** the admin endpoints coerce `userId` (`z.coerce.string()`), so `["<id>"]` reaches the handler as `"<id>"` while the hooks read the raw body. That let a set-role skip the self check, and a write commit with no audit row.
+- **The fix:** the before hook refuses (400) every admin write that takes a `userId` (set-role, update-user, ban-user, unban-user, remove-user, impersonate-user, revoke-user-sessions) unless it is a non-empty string. This runs before the self check and `resolveTarget`.
+
 ### 4.2 `src/server/users/**` (no Next.js imports, so the seed script can use it)
 - `invites.ts`:
   - `issueSetPasswordLink(tx, userId)` deletes the user's earlier `reset-password:` rows, then writes a new one: a 32-byte `crypto.randomBytes` token in base64url, `expiresAt` now + 24 h (Q1). It returns the URL built from `BETTER_AUTH_URL`.

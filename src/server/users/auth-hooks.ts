@@ -26,6 +26,17 @@ const ADMIN_WRITES: Record<string, string> = {
   "/admin/revoke-user-sessions": "user.sessions_revoked",
 };
 
+/** Admin writes whose body names the target as `userId` (better-auth plugins/admin/routes.mjs). */
+const USER_ID_WRITES = new Set([
+  "/admin/set-role",
+  "/admin/update-user",
+  "/admin/ban-user",
+  "/admin/unban-user",
+  "/admin/remove-user",
+  "/admin/impersonate-user",
+  "/admin/revoke-user-sessions",
+]);
+
 type PendingWrite = { actorId: string | null; targetId: string | null };
 
 // Who acts and on whom is read before the endpoint runs: afterwards the session or
@@ -71,6 +82,14 @@ export async function beforeAuthHook(ctx: HookContext): Promise<void> {
   }
   // Passwords are set only by their owner, from a set-password link (decision 2026-12-22, item 6).
   if (ctx.path === "/admin/set-user-password") forbidden("Passwords are set by their owner");
+  // These endpoints coerce userId (z.coerce.string turns ["id"] into "id"), but the checks
+  // below and the audit target read the raw body, so only a plain string may pass.
+  if (USER_ID_WRITES.has(ctx.path)) {
+    const userId = bodyOf(ctx).userId;
+    if (typeof userId !== "string" || userId.length === 0) {
+      throw new APIError("BAD_REQUEST", { message: "userId must be a non-empty string" });
+    }
+  }
   // create-user would hash a password the admin chose. Only server code with no request
   // (the seed, tests) may pass one; the app's invites never do.
   if (ctx.path === "/admin/create-user" && (ctx.request || ctx.headers) && carriesPassword(bodyOf(ctx))) {
