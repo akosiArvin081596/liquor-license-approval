@@ -45,7 +45,7 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 - **TABC docs** ([AIMS FAQs](https://tabc.texas.gov/faqs/alcohol-industry-management-system-aims-faqs/), [public roster record layout](https://www.tabc.texas.gov/static/sites/default/files/2020-08/public-roster-record-layout.pdf), [excise tax guide](https://www.tabc.texas.gov/static/sites/default/files/2022-01/w-x-excise-guide.pdf); found by web search 2026-12-22, not opened):
   - in 2021 AIMS gave every licence a new number of up to 9 digits;
   - the legacy number was the two-letter type plus up to 7 digits.
-- **A1 is therefore not confirmed and probably wrong.** `licenseType + licenseId` would give two letters plus 9 digits, while `naix-2893` permit numbers are two letters plus about 6 digits. The likely key is `legacy_clp`, and possibly `license_id` for licences issued after AIMS. Settling it needs calls beyond the approved set; I have asked the command center (§ 12).
+- **A1 looked wrong at this point** (superseded by E1–E3 below: it holds for every licence issued under AIMS, which includes every new lead). `licenseType + licenseId` would give two letters plus 9 digits, while `naix-2893` permit numbers are two letters plus about 6 digits. The likely key is `legacy_clp`, and possibly `license_id` for licences issued after AIMS. Settling it needs calls beyond the approved set; I have asked the command center (§ 12).
 
 **The second check, E1–E3** (Q7, approved 2026-12-22, Arvin "Yes to all three"; run about 09:40 ET; counts and shapes only, nothing written to disk, no identifier printed):
 - **E1:** `legacy_clp` is set on 78,691 of 129,508 licences (16,023 start with `MB`). Its shape is two letters plus 6 digits, or one letter, a space and 6 digits.
@@ -83,7 +83,7 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 
 **Docs used:**
 - Socrata SoQL `$where` and `IN (...)`: https://dev.socrata.com/docs/queries/where.html and https://dev.socrata.com/docs/functions/in.html (**not re-read today**; read before building).
-- Prisma down migrations (a `down.sql` beside the migration, applied with `prisma db execute` and then `prisma migrate resolve --rolled-back`): https://www.prisma.io/docs/orm/prisma-migrate/workflows/generating-down-migrations (**not re-read today**).
+- Prisma down migrations (a `down.sql` beside the migration, applied with `prisma db execute`): https://www.prisma.io/docs/orm/prisma-migrate/workflows/generating-down-migrations (**not re-read today**). **Checked locally 2026-12-22:** `prisma migrate resolve --rolled-back` refuses an applied migration (P3012, "not in a failed state"), so `down.sql` deletes its own `_prisma_migrations` row in the same transaction.
 - PostgreSQL cannot drop an enum value (`ALTER TYPE … ADD VALUE` has no reverse; https://www.postgresql.org/docs/16/sql-altertype.html, **not re-read today**), so the down-migration recreates the type.
 
 ## 3. Assumptions
@@ -128,7 +128,7 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 - Additive only (Q5 condition 2): no existing column, model, index or the `AuditLog` trigger changes. The only edits to existing models are the two new back-relation lists on `ImportRun`, which add no column.
 - The read-side queries use only rows where `removedFromSourceAt` is null, as the TABC pages do.
 - No foreign key to `License`: the join is computed at read time on the permit key, so TABC and Comptroller imports stay independent.
-- `down.sql`: drop both tables, delete `ImportRun` rows of the two new datasets, then recreate `ImportDataset` with its two original values. Tested locally: up, down, up.
+- `down.sql`: drop both tables, delete `ImportRun` rows of the two new datasets, recreate `ImportDataset` with its two original values, and delete the migration's `_prisma_migrations` row, all in one transaction. Tested locally on `llapp_c1a`: up, down (a made-up TABC run survives), up.
 
 **Import** (`src/server/import/comptroller/`):
 - `map.ts`: a zod schema and mapper per dataset. Numbers arrive as strings; dates use T2's `toDate`. The permit key is built by one function, `permitKeyForLicense(licenseType, licenseId)`, used by both the import and the detail query (A1).
@@ -190,7 +190,7 @@ All rows are made up, with unique made-up keys (for example permit `MB9990001`, 
 - **SSN-based taxpayer numbers** (A4): never stored, queried or shown.
 - **`naix-2893` has no stated licence**: shown labelled "Source: Texas Comptroller", as approved. If Arvin withdraws it, the mixed-beverage dataset is dropped from the run and the section shows franchise facts only. That needs a different key, so in practice the section would then show nothing for TABC leads.
 - **Throttling without a token**: a few requests a day, with T2's back-off.
-- **Rollback:** code, revert the squash commits through a PR. Data: apply `down.sql` with `prisma db execute`, then `prisma migrate resolve --rolled-back <migration>`. The C1a tables hold only public, re-importable data.
+- **Rollback:** code, revert the squash commits through a PR. Data: apply `down.sql` with `prisma db execute` as the owner role (it also removes the migration's history row). The C1a tables hold only public, re-importable data.
 
 ## 9. Files
 - **Add:** `prisma/migrations/<ts>_c1a_official_facts/{migration.sql,down.sql}`; `src/server/import/comptroller/{map,datasets,run}.ts` and `{map,run}.test.ts`; `src/server/leads/official-facts.ts` and its test; `src/components/leads/detail/official-facts.tsx`.
