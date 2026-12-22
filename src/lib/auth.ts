@@ -43,6 +43,14 @@ export const auth = betterAuth({
     // Must stay last so it can set cookies from Server Actions.
     nextCookies(),
   ],
+  advanced: {
+    // Staging nginx overwrites X-Forwarded-For with the client address. Walking the
+    // chain from the right past loopback also keeps a forged leading entry, or a
+    // proxy that appends, from moving the client into another rate-limit bucket.
+    ipAddress: {
+      trustedProxies: ["127.0.0.1", "::1"],
+    },
+  },
 });
 
 export type Session = typeof auth.$Infer.Session;

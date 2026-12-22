@@ -77,3 +77,54 @@ The decisions below were all given in one answer. Arvin saw sixteen questions, e
   - Sources: [Comptroller Public API docs](https://api-doc.comptroller.texas.gov/public-data/) (no date shown); https://data.texas.gov/api/views/naix-2893.json; the C-R report.
   - Principal words: Arvin, "Yes to both", answering "Yes to the Comptroller officer lookup and the sales dataset?", relayed by the Liquor License command center on 2026-12-22.
   - Alternatives rejected: the Texas SOS search ($1 a search, no API); leaving `naix-2893` out.
+- **2026-12-22** · **Three follow-ups after the C0 merge: the CLAUDE.md update, C1a held, and the merged branches deleted.**
+  - The staged CLAUDE.md follow-up (`claude-md-d1-approved/`: D1 revision approved, images line, `main` protected by `protect-main`) was applied by the command center. Its backup matched the live file, `cmp` matches the proposal, and the file stays untracked.
+  - C1a is held until wave 1 merges, and is assigned right after T3 merges. It needs a schema amendment from the lead and a section in T3's detail view.
+  - The merged remote branches `feat/c0-contract` (82fb029, the PR #1 head) and `docs/phase-c-updates` (933e0c2, the PR #2 head) are deleted, as akosiArvin081596. `git branch -d` refused the local `feat/c0-contract` because a squash merge is not an ancestor, so the local branches and the `c0-trim` worktree are kept. A force delete waits for its own yes.
+  - Principal words: Arvin, "Yes to all three", answering "Yes to all three: notes update, hold C1a, delete merged branches?", relayed by the Liquor License command center on 2026-12-22.
+  - Alternatives rejected: assigning C1a during wave 1; `git branch -D` without asking.
+- **2026-12-22** · **Lead's call: `src/lib/auth.ts` is shared by region, with no contract amendment first.** T1 owns the `hooks` block, one import line at the top (approved below, item 2) and the new `verification` key (item 6). D1 owns only the new `advanced.ipAddress` key, which is last in the object. Whichever merges second merges `main` into its branch · Why: the regions don't overlap, and an amendment PR first would delay both · Principal words: the command center's "either give T1 the hooks block … or do a small contract amendment yourself first. Your call" · Alternatives rejected: a contract amendment PR before T1 and D1.
+- **2026-12-22** · **Lead's call: the database test pattern for one shared CI Postgres.**
+  - Test files run one at a time: `fileParallelism: false` in `vitest.config.ts`, and `workers: 1` in `playwright.config.ts`. No DB test runs concurrently.
+  - Only T2's `run.test.ts` clears tables. It clears only `License`, `PendingApplication` and `ImportRun`, never `AuditLog` or the auth tables, and always restores the made-up seed in `afterAll`.
+  - Every other DB test creates its own rows with unique made-up keys and asserts only on them, never on totals or seed rows. T3 also wraps each query test in a transaction that always rolls back.
+  - Why: the command center asked how T2's table clear and T3's query tests can share CI's one database.
+  - Principal words: none (lead's call).
+  - Alternatives rejected: a schema or database per test file (more setup code, not needed at this size).
+
+The decisions below were all given in one answer. Arvin saw twenty-one questions, each with its recommendation, and said "Yes to all 21" (relayed by the Liquor License command center, 2026-12-22). Full wording: `chat-summaries/liquor-license-approval/2026-12-22-0223-ET-liquor-license-approval-wave1-plans-for-arvin.md`. Each writer's own plan file records its part.
+
+- **2026-12-22** · **The four wave-1 plans are approved:** `docs/plans/T1-accounts.md` (PR #6), `T2-import.md` (PR #5), `T3-portal.md` (PR #3), and D1 § 14 "Review additions" (PR #4) · Principal words: Arvin, "Yes to all 21" · Alternatives rejected: none.
+- **2026-12-22** · **T1 accounts** (items 1–6):
+  - Invite and new-password links expire after 24 hours and work once.
+  - T1 adds one import line at the top of `src/lib/auth.ts`, so the hook logic lives in its own tested module.
+  - "Admin sets a user's password" is off for everyone.
+  - A "new link" action covers an expired invite or a forgotten password, and signs that user out everywhere; the first-admin script can make a fresh link.
+  - The public set-password page under `src/app/(auth)/sign-in/set-password/**` is T1's.
+  - **Link tokens are stored hashed** (Better Auth `verification.storeIdentifier: "hashed"`; the option is read in better-auth 1.7.31 `dist/db/verification.mjs`). T1 adds that one key in its own PR, after `emailAndPassword` and before `hooks`, with its tests. If hashed storage breaks the reset flow, T1 stops and the fallback goes back to Arvin.
+  - Why hashed: the command center's recommendation, which cites OWASP's guidance to store reset tokens hashed. The lead has not checked the OWASP wording.
+  - Principal words: Arvin, "Yes to all 21" (items 1–6).
+  - Alternatives rejected: plain-text tokens with a task to revisit (T1's pick); the lead adding the key in a separate PR.
+- **2026-12-22** · **T2 import** (items 7–11):
+  - About 8 read-only count calls to data.texas.gov during development: dataset details, row counts and licence-code counts. No rows or names are fetched, and only counts are reported.
+  - A safety stop: an import that would newly remove more than 10% of active licences, or 50% of pending ones, fails and changes nothing until a person re-runs it on purpose.
+  - A licence whose TABC tier is "Distribution" counts as a distributor, even when its code is not one of the four distributor codes.
+  - **`lastSeenAt` means the last import run that inserted, changed or restored the row;** unchanged rows are never rewritten, so a re-run with the same source writes nothing. This settles the C0 field.
+  - Principal words: Arvin, "Yes to all 21" (items 7–11).
+  - Alternatives rejected: rewriting `lastSeenAt` on every run; no removal guard.
+- **2026-12-22** · **T3 portal** (items 12–17):
+  - TABC has no link to a single licence, so the detail view links to TABC's Public Inquiry page, with the licence number beside it to copy, plus the state's dataset page.
+  - T3 keeps its own list of licence-type names for now. The lead merges it with T2's list after both land.
+  - Statewide order: distributors first, then Harris and Montgomery, then newest.
+  - The mockups' summary count tiles are left out of Phase A.
+  - Viewing a lead writes no audit record; only exports are logged.
+  - **T3 ships as two PRs:** (a) the lists and search, then (b) the detail view. (b) is stacked on `feat/t3-portal` and kept current by merges (no rebase). After (a) is squash-merged, (b) merges `main` and is retargeted to `main`.
+  - Why two PRs: the house rule of about 200–400 changed lines per PR keeps the HIGH reviews reliable.
+  - Principal words: Arvin, "Yes to all 21" (items 12–17).
+  - Alternatives rejected: one PR of about 1,000–1,400 lines (T3's pick).
+- **2026-12-22** · **D1 § 14 review additions** (items 18–21):
+  - L4: two database logins. The migration role owns and migrates the schema; the app role can only read and add `AuditLog` rows, never change or delete them. A CI test checks this with a made-up role that it creates and drops.
+  - L7: CI's actions are pinned to full commit SHAs now. Upgrading their major versions and a Dependabot `github-actions` config are a follow-up task, and Dependabot PRs need Arvin's go to merge.
+  - L8: a CI check fails when the migrations and the schema disagree, using a CI-only config file.
+  - Principal words: Arvin, "Yes to all 21" (items 18–21).
+  - Alternatives rejected: one shared database login; leaving actions pinned by tag.
