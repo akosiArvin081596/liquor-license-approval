@@ -22,11 +22,13 @@ pnpm db:deploy                  # migrations, including the AuditLog trigger
 pnpm dev
 ```
 
-First admin in an environment (once, by hand; never by sign-up). The admin enrolls TOTP at first
-sign-in:
+First admin in an environment (once, by hand; never by sign-up). It takes no password: it prints a
+single-use set-password link (24 h) on stdout, and refuses to run unless stdout is a pipe. The
+admin sets a password from the link, then enrolls TOTP at first sign-in. `--new-link` replaces the
+link if it expired unused. Needs `DATABASE_URL` and `BETTER_AUTH_URL`:
 
 ```bash
-FIRST_ADMIN_EMAIL=... FIRST_ADMIN_NAME=... FIRST_ADMIN_PASSWORD=... pnpm db:first-admin
+FIRST_ADMIN_EMAIL=... FIRST_ADMIN_NAME=... pnpm -s db:first-admin | pbcopy
 ```
 
 ## Commands
