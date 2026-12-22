@@ -4,7 +4,7 @@ import { expect, test, type Browser, type BrowserContextOptions, type Page } fro
 
 import { auth } from "../src/lib/auth.ts";
 import { prisma } from "../src/lib/db.ts";
-import { totp } from "../test/totp.ts";
+import { secretFromTotpUri, totp } from "../test/totp.ts";
 
 // Needs DATABASE_URL pointing at a migrated test database. Every user is made up.
 const PASSWORD = "test-only-Password-1!";
@@ -17,15 +17,64 @@ let adminState: BrowserContextOptions["storageState"];
 let staffState: BrowserContextOptions["storageState"];
 let inviteLink = "";
 
+// Better Auth limits each /two-factor/* path to 3 requests per 10 s per client IP
+// (better-auth two-factor plugin, rateLimit). Setup enrolls in-process, which skips the
+// HTTP limiter; the one real enrollment through the UI is timed, and the spec waits out
+// that window at the end so the next spec file starts with a clean slate.
+const TWO_FACTOR_WINDOW_MS = 10_000;
+let lastTwoFactorRequestAt = 0;
+
 test.describe.configure({ mode: "serial" });
+
+function cookiePairs(headers: Headers, previous = new Map<string, string>()) {
+  const jar = new Map(previous);
+  for (const line of headers.getSetCookie()) {
+    const [pair] = line.split(";");
+    const index = pair.indexOf("=");
+    const name = pair.slice(0, index);
+    const value = pair.slice(index + 1);
+    if (value) jar.set(name, value);
+    else jar.delete(name);
+  }
+  return jar;
+}
+
+/** Signs in and enrolls TOTP through auth.api (no HTTP), and returns a browser storage state. */
+async function enrolledState(email: string): Promise<BrowserContextOptions["storageState"]> {
+  const signIn = await auth.api.signInEmail({ body: { email, password: PASSWORD }, returnHeaders: true });
+  let jar = cookiePairs(signIn.headers);
+  const header = () => new Headers({ cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") });
+  const enabled = await auth.api.enableTwoFactor({ headers: header(), body: { password: PASSWORD } });
+  if (enabled.method !== "totp") throw new Error("Expected a TOTP enrollment");
+  const secret = secretFromTotpUri(enabled.totpURI);
+  const verified = await auth.api.verifyTOTP({ headers: header(), body: { code: totp(secret) }, returnHeaders: true });
+  jar = cookiePairs(verified.headers, jar);
+  return {
+    cookies: [...jar].map(([name, value]) => ({
+      name,
+      value,
+      domain: "localhost",
+      path: "/",
+      expires: -1,
+      httpOnly: true,
+      secure: false,
+      sameSite: "Lax" as const,
+    })),
+    origins: [],
+  };
+}
 
 test.beforeAll(async () => {
   await auth.api.createUser({ body: { email: admin.email, password: PASSWORD, name: `E2E Admin ${tag}`, role: "admin" } });
   await auth.api.createUser({ body: { email: staff.email, password: PASSWORD, name: `E2E Staff ${tag}`, role: "staff" } });
+  adminState = await enrolledState(admin.email);
+  staffState = await enrolledState(staff.email);
 });
 
 test.afterAll(async () => {
   await prisma.$disconnect();
+  const remaining = lastTwoFactorRequestAt + TWO_FACTOR_WINDOW_MS + 250 - Date.now();
+  if (lastTwoFactorRequestAt > 0 && remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
 });
 
 // The production server rate-limits password sign-ins (3 per 10 s per client); wait out
@@ -56,6 +105,7 @@ async function signInAndEnroll(page: Page, who: { email: string; password: strin
   await page.getByLabel("6-digit code from the app").fill(totp(secret));
   await page.getByRole("button", { name: "Turn on two-factor" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "New approvals" })).toBeVisible();
+  lastTwoFactorRequestAt = Date.now();
   return secret;
 }
 
@@ -71,19 +121,6 @@ async function manage(page: Page, name: string) {
   await page.getByRole("button", { name: `Manage ${name}` }).click();
   return page.getByRole("dialog");
 }
-
-test("the admin and the staff user enroll", async ({ browser }) => {
-  for (const [who, save] of [
-    [admin, (s: typeof adminState) => (adminState = s)],
-    [staff, (s: typeof staffState) => (staffState = s)],
-  ] as const) {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await signInAndEnroll(page, who);
-    save(await context.storageState());
-    await context.close();
-  }
-});
 
 test("an admin invites a user, who sets a password from the link and enrolls TOTP", async ({ browser }) => {
   const { context, page } = await adminPage(browser);
