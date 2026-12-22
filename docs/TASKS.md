@@ -7,9 +7,13 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 - [ ] **Docker image build** is not checked locally; D1 builds it on GitHub runners and checks it first.
 - [ ] **Project CLAUDE.md "Commands" section** still says the commands live on `feat/c0-contract`. C0 merged 2026-12-22 (`9e26716`); update it through the command center.
 - [ ] **Socrata app token** (Arvin's step: store it in 1Password). The first import runs without it (decision 2026-12-22); add it to the staging import once stored.
-- [ ] **Phase C build** (`docs/plans/C-contacts.md`, approved 2026-12-22): C1a and C1b next (assigned by the command center). C2 waits for the client's Hunter account and the Data Axle quote. C3 waits for the client's written DNC and consent confirmation.
+- [ ] **Phase C build** (`docs/plans/C-contacts.md`, approved 2026-12-22): C1a is held until wave 1 merges and is assigned right after T3 merges (Arvin, "Yes to all three"). It needs a schema amendment from the lead and a section in T3's detail view. C1b also waits for the Comptroller key. C2 waits for the client's Hunter account and the Data Axle quote. C3 waits for the client's written DNC and consent confirmation.
 - [ ] **Comptroller developer account** (Arvin's step, when C1b starts): create the free profile at `data-secure.comptroller.texas.gov` and store the API key.
 - [ ] **Ask Deshorn:** count NY grocery and drug stores as leads, or not (1,130 or 1,510 a month; `docs/plans/C-contacts.md` § 2).
+- [ ] **CI action upgrades and Dependabot** (D1 follow-up, Arvin "Yes to all 21", item 20): upgrade the SHA-pinned actions in `ci.yml` and `publish-staging.yml` to their current major versions, and add a Dependabot `github-actions` config. Dependabot PRs need Arvin's go to merge.
+- [ ] **Merge the licence-type label lists** (lead, after T2 and T3 both land; item 13): fold T3's own code-to-label list into T2's `src/lib/categories.ts`, or one shared module, with one test.
+- [ ] **Shared e2e sign-in helper** (lead): `e2e/shell.spec.ts`, T3's `e2e/leads.spec.ts` and T1's specs each carry a copy. Move it to one helper after wave 1.
+- [ ] **README and CLAUDE.md commands** (lead, after T2 merges): add `pnpm import:tabc` to the README command table, and stage it for the project CLAUDE.md.
 
 ### PR #1 review Lows (review: GO, 2026-12-22; `chat-summaries/liquor-license-approval/2026-12-22-0209-ET-liquor-license-approval-pr1-high-review.md`)
 - [ ] **L1** `src/lib/auth.ts:22-44`: the admin endpoints (`/api/auth/admin/*`) write no `AuditLog` row. An `after` hook (T1) should write one row per successful write. D1 publishes nothing to staging before it lands.
