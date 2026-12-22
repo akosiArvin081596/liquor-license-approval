@@ -11,7 +11,7 @@ import {
   reactivateUserAction,
   resetTwoFactorAction,
 } from "./actions";
-import { deactivateUser } from "./admin-users";
+import { changeRole, deactivateUser, inviteUser } from "./admin-users";
 import { checkSetPasswordLinkAction } from "./set-password-actions";
 import { PASSWORD, auditRows, cookieFrom, createUser, enroll, enrolledUser, newEmail, post, signIn } from "./test-helpers";
 
@@ -22,6 +22,19 @@ import { PASSWORD, auditRows, cookieFrom, createUser, enroll, enrolledUser, newE
 const session = vi.hoisted(() => ({ current: null as null | { user: Record<string, unknown> } }));
 vi.mock("@/lib/session", () => ({ getSession: async () => session.current }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+// Lets one test make the audit insert fail, to prove the change rolls back with it.
+const auditFault = vi.hoisted(() => ({ fail: false }));
+vi.mock("@/lib/audit", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/audit")>();
+  return {
+    ...real,
+    writeAudit: async (...args: Parameters<typeof real.writeAudit>) => {
+      if (auditFault.fail) throw new Error("audit insert failed");
+      return real.writeAudit(...args);
+    },
+  };
+});
 
 const NEW_PASSWORD = "invitee-test-only-Password-3!";
 
@@ -288,9 +301,42 @@ describe("admin actions", () => {
   });
 
   it("the change and its audit row commit together: a failed audit insert rolls the change back", async () => {
+    const admin = await newAdmin();
     const target = await createUser("staff");
-    await expect(deactivateUser({ id: "no-such-actor" }, target.id)).rejects.toThrow();
+    auditFault.fail = true;
+    try {
+      await expect(deactivateUser(admin, target.id)).rejects.toThrow("audit insert failed");
+    } finally {
+      auditFault.fail = false;
+    }
     expect((await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).banned).toBe(false);
+  });
+
+  it("an actor who is no longer an active, enrolled admin is refused inside the transaction", async () => {
+    const target = await createUser("staff");
+    for (const change of [{ role: "staff" }, { banned: true }, { twoFactorEnabled: false }]) {
+      const admin = await newAdmin();
+      await prisma.user.update({ where: { id: admin.id }, data: change });
+      await expect(deactivateUser(admin, target.id)).rejects.toMatchObject({ code: "not_admin" });
+      await expect(changeRole(admin, target.id, "admin")).rejects.toMatchObject({ code: "not_admin" });
+      await expect(inviteUser(admin, { name: "Invitee", email: newEmail("late"), role: "staff" })).rejects.toMatchObject({
+        code: "not_admin",
+      });
+    }
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({ role: "staff", banned: false });
+  });
+
+  it("two admins demoting or deactivating each other at once leave one admin standing", async () => {
+    for (const act of [
+      (actor: { id: string }, target: string) => changeRole(actor, target, "staff"),
+      (actor: { id: string }, target: string) => deactivateUser(actor, target),
+    ]) {
+      const [a, b] = [await newAdmin(), await newAdmin()];
+      const results = await Promise.allSettled([act(a, b.id), act(b, a.id)]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const users = await prisma.user.findMany({ where: { id: { in: [a.id, b.id] } } });
+      expect(users.filter((u) => u.role === "admin" && u.banned !== true)).toHaveLength(1);
+    }
   });
 
   it("an invitee's password must meet the minimum length", async () => {

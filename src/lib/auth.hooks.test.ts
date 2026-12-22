@@ -15,8 +15,13 @@ import {
   totp,
   withCookies,
 } from "../server/users/test-helpers";
+import { issueSetPasswordLink } from "../server/users/invites";
 
 // Needs DATABASE_URL pointing at a migrated test database. All users are made up.
+
+function tokenOf(link: string) {
+  return new URLSearchParams(new URL(link).hash.slice(1)).get("token") ?? "";
+}
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -93,6 +98,63 @@ describe("admin endpoint rules", () => {
     expect((await signIn(target.email)).status).toBe(200);
     expect(await auditRows(target.id, "user.password_set")).toHaveLength(0);
   });
+
+  it("create-user over HTTP can't set the new user's password", async () => {
+    const admin = await enrolledUser("admin");
+    for (const body of [
+      { email: newEmail("api-password"), name: "API", role: "staff", password: "chosen-test-only-Password-4!" },
+      { email: newEmail("api-password"), name: "API", role: "staff", data: { password: "chosen-test-only-Password-4!" } },
+    ]) {
+      expect((await post("/admin/create-user", body, admin.cookie)).status).toBe(403);
+      expect(await prisma.user.count({ where: { email: body.email } })).toBe(0);
+    }
+  });
+
+  it("update-user may change the name only", async () => {
+    const admin = await enrolledUser("admin");
+    const target = await enrolledUser("staff");
+    for (const data of [
+      { twoFactorEnabled: false },
+      { role: "admin" },
+      { banned: true },
+      { email: newEmail("moved") },
+      { name: "Renamed", role: "admin" },
+    ]) {
+      expect((await post("/admin/update-user", { userId: target.id, data }, admin.cookie)).status).toBe(403);
+    }
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
+    expect(after).toMatchObject({ role: "staff", twoFactorEnabled: true, banned: false, email: target.email });
+    expect(await auditRows(target.id, "user.updated")).toHaveLength(0);
+  });
+
+  it("an admin can't change their own role through the API", async () => {
+    const admin = await enrolledUser("admin");
+    expect((await post("/admin/set-role", { userId: admin.id, role: "staff" }, admin.cookie)).status).toBe(403);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).role).toBe("admin");
+  });
+
+  it("ban-user voids the user's set-password links", async () => {
+    const admin = await enrolledUser("admin");
+    const { user } = await auth.api.createUser({ body: { email: newEmail("banned-invitee"), name: "Invitee", role: "staff" } });
+    const link = await prisma.$transaction((tx) => issueSetPasswordLink(tx, user.id));
+
+    expect((await post("/admin/ban-user", { userId: user.id }, admin.cookie)).status).toBe(200);
+    expect(await prisma.verification.count({ where: { value: user.id } })).toBe(0);
+    expect((await post("/reset-password", { token: tokenOf(link), newPassword: PASSWORD })).status).toBe(400);
+  });
+});
+
+describe("a password reset from a link signs the user out everywhere", () => {
+  it("a session that exists when the link is used is revoked", async () => {
+    const user = await enrolledUser("staff");
+    expect(await prisma.session.count({ where: { userId: user.id } })).toBeGreaterThan(0);
+    // Issued directly: the admin action already signs the user out when it issues the link.
+    const link = await prisma.$transaction((tx) => issueSetPasswordLink(tx, user.id));
+
+    const reset = await post("/reset-password", { token: tokenOf(link), newPassword: "reset-test-only-Password-6!" });
+    expect(reset.status).toBe(200);
+    expect(await prisma.session.count({ where: { userId: user.id } })).toBe(0);
+  });
 });
 
 describe("every successful /api/auth/admin/* write leaves one audit row (L1)", () => {
@@ -107,9 +169,10 @@ describe("every successful /api/auth/admin/* write leaves one audit row (L1)", (
     const admin = await enrolledUser("admin");
     const email = newEmail("api-created");
 
-    const created = await post("/admin/create-user", { email, password: PASSWORD, name: "API", role: "staff" }, admin.cookie);
+    const created = await post("/admin/create-user", { email, name: "API", role: "staff" }, admin.cookie);
     expect(created.status).toBe(200);
     const { user } = (await created.json()) as { user: { id: string } };
+    expect(await prisma.account.count({ where: { userId: user.id } })).toBe(0);
 
     expect((await post("/admin/set-role", { userId: user.id, role: "admin" }, admin.cookie)).status).toBe(200);
     expect(
