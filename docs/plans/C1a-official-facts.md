@@ -216,6 +216,18 @@ About 14 requests to data.texas.gov. They return field lists, counts and two key
    Without this set, C1a would ship a key that may match almost nothing.
 8. **For the lead: may C1a add one nullable column, `License.legacyClp String?`, filled by T2's import from `legacy_clp`?** Recommend **yes**, if E1–E3 show it is the key. It touches an existing model, which Q5 condition 2 rules out, so it needs the lead's OK. It also touches T2's `map.ts` and `datasets.ts` (one field each). The alternative, which keeps `License` unchanged, is a separate key table filled by the Comptroller import's own `7hf9-qc9f` fetch. It costs about 100 more lines and a second fetch of TABC data.
 
+   - **Answered by the lead, 2026-12-22: yes, only if Q7's identifier-only test confirms `legacy_clp` is the key** (an exception to Q5 condition 2: a nullable column is additive and backward compatible). If Q7 says it is not the key, the column is not added, and the result goes back to the lead. Conditions:
+     1. Its own contract commit, separate from the new-tables commit: schema, a migration (`ADD COLUMN`, nullable, no default, no backfill in SQL) and `down.sql`. The lead reviews it.
+     2. A minimal import change (`map.ts`, `datasets.ts`) that keeps T2's rules:
+        - the mass-removal guard is unchanged;
+        - unchanged rows are never rewritten.
+
+        The PR says what the first import after deploy does: about 130K rows are seen as changed once (`legacyClp` null to a value) and are rewritten, along with their `lastSeenAt`.
+        - A test shows this can't make an old licence show as "new": the New approvals list and the New badge key on the issue date, not `lastSeenAt`.
+        - The run stays within the 1536 MB import memory limit (PR #12).
+     3. Made-up values in tests. No real `legacy_clp` value goes in fixtures, the PR or logs.
+     4. The import is HIGH territory (owner names), so this part gets the HIGH review with the PR.
+
 ## 12. Not checked
 - The field names of `naix-2893` and `9cir-efmm` beyond `tabc_permit_number`; the permit-number format; the size of a month in `naix-2893`; the row count of `9cir-efmm` (all answered by Q2).
 - Which TABC permit types file the mixed-beverage tax (Q2's prefix counts).
