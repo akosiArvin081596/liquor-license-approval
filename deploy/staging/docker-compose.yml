@@ -46,8 +46,14 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set in .env}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set in .env}
       SOCRATA_APP_TOKEN: ${SOCRATA_APP_TOKEN:-}
+      # Node would size its default heap from the 1536m limit below (PR #12 review L1); this
+      # pins it, leaving room under the limit for buffers and native memory.
+      NODE_OPTIONS: --max-old-space-size=1024
     # Outbound HTTPS to data.texas.gov needs the default network as well.
     networks: [backend, default]
+    # A runaway import is killed instead of starving the app and db on the shared VPS. The
+    # measured peak is 1.28 GB RSS on 130K rows (T2); setup step 6 asks for 1.5 GB free.
+    mem_limit: 1536m
     depends_on:
       db:
         condition: service_healthy
