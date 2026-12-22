@@ -71,6 +71,17 @@ Principal words: Arvin, "Yes to all 16" (2026-12-22), item 6: "First admin and i
   - `auth-hooks.ts` must not import `src/lib/auth.ts`, since that would be a cycle. It may use `prisma`, `APIError` and `getSessionFromCtx`.
   - D1's `advanced.ipAddress` key stays D1's. Whichever of T1 and D1 merges second merges `main` into its branch.
 
+### 4.1a Edits to `src/lib/auth.ts` outside the hooks block (all three approved by the lead, 2026-12-22)
+1. One import line: `import { afterAuthHook, beforeAuthHook } from "../server/users/auth-hooks.ts";`.
+2. Line 3 trimmed to `import { createAuthMiddleware } from "better-auth/api";`. `APIError` and `getSessionFromCtx` moved to `auth-hooks.ts`, and leaving them in place would fail lint.
+3. **`verification: { storeIdentifier: "hashed" },`** as a new top-level key right after `emailAndPassword` and before `hooks` (Arvin's Q6). It stays clear of D1's `advanced` key at the end of the object.
+   - **Docs for the installed version** (better-auth 1.7.31, `@better-auth/core` `dist/types/init-options.d.mts:1220-1233`): `verification.storeIdentifier` is `"plain"` (the default), `"hashed"`, a custom hasher, or `{ default, overrides }` per identifier prefix.
+   - `"hashed"` stores SHA-256, base64url without padding (`better-auth/dist/db/verification-token-storage.mjs:4-14`).
+   - Every create, find and consume goes through the same hasher (`db/internal-adapter.mjs:781-800,881-884`). The consume step also accepts the plain identifier, so rows written before the change still work.
+   - **Checked:** with the key on, the full unit suite passes, including C0's 2FA tests and the real `/reset-password` endpoint against rows T1 writes. The stored identifier is neither the raw token nor `reset-password:<token>`.
+
+Nothing else outside the hooks block changes. Whichever of T1 and D1 merges second merges `main` into its branch.
+
 ### 4.2 `src/server/users/**` (no Next.js imports, so the seed script can use it)
 - `invites.ts`:
   - `issueSetPasswordLink(tx, userId)` deletes the user's earlier `reset-password:` rows, then writes a new one: a 32-byte `crypto.randomBytes` token in base64url, `expiresAt` now + 24 h (Q1). It returns the URL built from `BETTER_AUTH_URL`.
@@ -111,10 +122,22 @@ Principal words: Arvin, "Yes to all 16" (2026-12-22), item 6: "First admin and i
 - **An admin exists and the row exists:** do nothing.
 - **`--new-link` (Q4):** only when the first admin has not set a password yet. It issues a fresh link to stdout and audits it.
 - **Stdout guard:** the script refuses to run if stdout is a terminal (`process.stdout.isTTY`). So the link can only go into a pipe.
+- **What it reads (for D1's `import` service, which passes these with `-e`):**
+  - `DATABASE_URL`;
+  - `BETTER_AUTH_SECRET` (read by `src/lib/auth.ts`, which the script loads for Better Auth's id generator);
+  - `BETTER_AUTH_URL` (the link's base);
+  - `FIRST_ADMIN_EMAIL` and `FIRST_ADMIN_NAME`;
+  - the `--new-link` argument.
+  - It no longer reads `FIRST_ADMIN_PASSWORD`.
+- **Database rights:** it runs as staging's app role, `liquor_app` (D1, L4). Its test runs the real script as a role with exactly those grants: SELECT, INSERT, UPDATE and DELETE on the app tables, only SELECT and INSERT on `"AuditLog"`. The script:
+  - inserts `user`, `verification` and `AuditLog` rows;
+  - deletes only `verification` rows;
+  - reads `account`;
+  - never updates or deletes `AuditLog`, and runs no DDL.
 - **How the link reaches Arvin (D1 step 8, run by the agent on Arvin's Mac, on his yes and Touch ID):**
-  - `ssh <staging host> 'cd <app dir> && docker compose run --rm -T -e FIRST_ADMIN_EMAIL=… -e FIRST_ADMIN_NAME=… <tools service> node prisma/seed/first-admin.ts' | pbcopy`
+  - `ssh <staging host> 'cd <app dir> && docker compose run --rm -T -e FIRST_ADMIN_EMAIL=… -e FIRST_ADMIN_NAME=… import node prisma/seed/first-admin.ts' | pbcopy`
   - `-T` gives no TTY. Stdout holds only the link, and it goes straight into the clipboard. The agent never prints it.
-  - D1 needs `BETTER_AUTH_URL` in that container's environment. I flag this to D1 and the lead; T1 does not edit D1's files.
+  - The command runs in D1's `import` service (PR #4), which passes `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` itself. `DEPLOYMENT.md` names the `FIRST_ADMIN_*` variables (D1).
 - **README:** only the "First admin" lines change, to match (lead, Q5). The lead adds `pnpm import:tabc` elsewhere in the README after T2 merges.
 
 ### 4.5 Not in T1

@@ -1,12 +1,13 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin, twoFactor } from "better-auth/plugins";
 
 import { APP_NAME } from "./app.ts";
 import { prisma } from "./db.ts";
 import { ac, roles } from "./permissions.ts";
+import { afterAuthHook, beforeAuthHook } from "../server/users/auth-hooks.ts";
 
 export { APP_NAME };
 
@@ -19,20 +20,18 @@ export const auth = betterAuth({
     disableSignUp: true,
     minPasswordLength: 12,
   },
+  // Single-use link tokens are stored as SHA-256 hashes, so a database reader can't use one.
+  verification: { storeIdentifier: "hashed" },
   hooks: {
-    // The admin plugin checks role only. TOTP is required for everyone, so a
-    // session whose user has not enrolled may not reach admin endpoints, and
-    // nobody may switch two-factor off (an admin resets it instead).
+    // TOTP is required for everyone and asked on every sign-in: nobody may switch it
+    // off (an admin resets it instead) or trust a device, and a session without it may
+    // not reach admin endpoints. Every successful admin-plugin write is audit-logged.
+    // The rules and their tests live in src/server/users/auth-hooks.ts.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/two-factor/disable") {
-        throw new APIError("FORBIDDEN", { message: "Two-factor is required" });
-      }
-      if (ctx.path.startsWith("/admin/")) {
-        const session = await getSessionFromCtx(ctx);
-        if (session && session.user.twoFactorEnabled !== true) {
-          throw new APIError("FORBIDDEN", { message: "Two-factor enrollment required" });
-        }
-      }
+      await beforeAuthHook(ctx);
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      await afterAuthHook(ctx);
     }),
   },
   plugins: [

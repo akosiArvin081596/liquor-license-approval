@@ -12,22 +12,43 @@ import { linkOutputAllowed } from "./first-admin";
 // The first-admin script needs a database with no admin in it, so this file makes two
 // throwaway databases, migrates them, runs the real script against them and drops them
 // after. The admins are made up.
+//
+// The script runs as a login role with staging's app-role grants (D1, review L4): SELECT,
+// INSERT, UPDATE and DELETE on the app tables, only SELECT and INSERT on "AuditLog", no
+// DDL. The test reads and stages data as the database owner.
 
 const suffix = randomBytes(4).toString("hex");
 const dbs = { fresh: `llapp_t1_first_admin_${suffix}`, gap: `llapp_t1_first_admin_gap_${suffix}` };
-const urls = Object.fromEntries(
-  Object.entries(dbs).map(([key, name]) => {
-    const url = new URL(process.env.DATABASE_URL ?? "");
-    url.pathname = `/${name}`;
-    return [key, url.toString()];
-  }),
-) as Record<keyof typeof dbs, string>;
+const APP_ROLE = `llapp_t1_app_${suffix}`;
+const APP_PASSWORD = "t1-test-only-app-role";
+
+function urlFor(name: string, role?: { user: string; password: string }) {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.pathname = `/${name}`;
+  if (role) {
+    url.username = role.user;
+    url.password = role.password;
+  }
+  return url.toString();
+}
+const urls = { fresh: urlFor(dbs.fresh), gap: urlFor(dbs.gap) };
+const appUrls = {
+  fresh: urlFor(dbs.fresh, { user: APP_ROLE, password: APP_PASSWORD }),
+  gap: urlFor(dbs.gap, { user: APP_ROLE, password: APP_PASSWORD }),
+};
 let db: PrismaClient;
 let gapDb: PrismaClient;
 
 const EMAIL = "first-admin@example.test";
 
-function run(args: string[] = [], env: Record<string, string> = {}, dbUrl = urls.fresh) {
+async function grantAppRole(owner: PrismaClient, dbName: string) {
+  await owner.$executeRawUnsafe(`GRANT CONNECT ON DATABASE "${dbName}" TO "${APP_ROLE}"`);
+  await owner.$executeRawUnsafe(`GRANT USAGE ON SCHEMA public TO "${APP_ROLE}"`);
+  await owner.$executeRawUnsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${APP_ROLE}"`);
+  await owner.$executeRawUnsafe(`REVOKE UPDATE, DELETE, TRUNCATE ON "AuditLog" FROM "${APP_ROLE}"`);
+}
+
+function run(args: string[] = [], env: Record<string, string> = {}, dbUrl = appUrls.fresh) {
   const result = spawnSync(process.execPath, ["prisma/seed/first-admin.ts", ...args], {
     env: {
       ...process.env,
@@ -44,6 +65,7 @@ function run(args: string[] = [], env: Record<string, string> = {}, dbUrl = urls
 }
 
 beforeAll(async () => {
+  await prisma.$executeRawUnsafe(`CREATE ROLE "${APP_ROLE}" LOGIN PASSWORD '${APP_PASSWORD}'`);
   for (const [key, name] of Object.entries(dbs) as [keyof typeof dbs, string][]) {
     await prisma.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
     const migrate = spawnSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
@@ -55,6 +77,8 @@ beforeAll(async () => {
   }
   db = new PrismaClient({ adapter: new PrismaPg({ connectionString: urls.fresh }) });
   gapDb = new PrismaClient({ adapter: new PrismaPg({ connectionString: urls.gap }) });
+  await grantAppRole(db, dbs.fresh);
+  await grantAppRole(gapDb, dbs.gap);
 }, 240_000);
 
 afterAll(async () => {
@@ -63,6 +87,7 @@ afterAll(async () => {
   for (const name of Object.values(dbs)) {
     await prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
   }
+  await prisma.$executeRawUnsafe(`DROP ROLE IF EXISTS "${APP_ROLE}"`);
   await prisma.$disconnect();
 });
 
@@ -106,7 +131,7 @@ describe("first admin by single-use link (L3)", () => {
       data: { id: "gap-admin", name: "Gap Admin", email: "gap-admin@example.test", role: "admin" },
     });
 
-    const out = run([], { FIRST_ADMIN_EMAIL: "gap-admin@example.test" }, urls.gap);
+    const out = run([], { FIRST_ADMIN_EMAIL: "gap-admin@example.test" }, appUrls.gap);
     expect(out.status, out.stderr).toBe(0);
     expect(out.stdout).toBe("");
     const rows = await gapDb.auditLog.findMany();
@@ -114,7 +139,7 @@ describe("first admin by single-use link (L3)", () => {
     expect(await gapDb.user.count()).toBe(1);
     expect(await gapDb.verification.count()).toBe(0);
 
-    const again = run([], { FIRST_ADMIN_EMAIL: "gap-admin@example.test" }, urls.gap);
+    const again = run([], { FIRST_ADMIN_EMAIL: "gap-admin@example.test" }, appUrls.gap);
     expect(again.status, again.stderr).toBe(0);
     expect(await gapDb.auditLog.count()).toBe(1);
   }, 60_000);
