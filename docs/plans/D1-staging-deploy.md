@@ -1,6 +1,6 @@
 # D1 · staging deploy · plan file (HIGH) · revised for a public repo
 
-- Status: **revised 2026-12-22 for a public repo; waiting on Arvin's approval again** (questions in § 12). The first version, approved 2026-12-22 ("Yes to all 16", item 4), used a self-hosted runner on the VPS. That is withdrawn: the repo goes public (Arvin, "Public, fix deploy"), and GitHub says self-hosted runners "should almost never be used for public repositories". Nothing on the server changes before his yes, and each server write also needs his Touch ID through the production guard.
+- Status: **revision approved 2026-12-22** (Arvin, "Yes to all": § 12 Q1–Q4; `docs/decisions.md`). H1, H2, H6 and H7 of § 13 are applied; H9 waits for the first publish. The repo part waits for C0 to merge and for wave 1. The first version, approved 2026-12-22 ("Yes to all 16", item 4), used a self-hosted runner on the VPS. That is withdrawn: the repo goes public (Arvin, "Public, fix deploy"), and GitHub says self-hosted runners "should almost never be used for public repositories". Nothing on the server changes before his yes, and each server write also needs his Touch ID through the production guard.
 - Written: 2026-12-22 by the Liquor License lead. Revised the same day.
 - Tier: **HIGH** (server writes on a shared VPS; auth settings; real personal data on staging).
 - Scope: **staging only.** Production (D2) gets its own plan after Deshorn has looked at staging.

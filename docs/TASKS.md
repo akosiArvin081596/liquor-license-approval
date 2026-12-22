@@ -3,7 +3,6 @@
 The lead keeps this list. Follow-ups and review Lows go here as neutral pointers.
 
 ## Open
-- [ ] **Branch protection on `main`.** GitHub returned 403 for branch protection on this repo's plan (2026-12-21). Until it is on, the only path into `main` is the lead's squash-merge of a green, reviewed PR. Needs Arvin's call: a plan that allows protection on private repos, or a ruleset, or accept the gap.
 - [ ] **QR code for TOTP enrollment.** Enrollment shows the setup key and an `otpauth://` link only. A QR code needs a package ask (with T1).
 - [ ] **Docker image build** is not checked locally; D1 builds it on GitHub runners and checks it first.
 - [ ] **Project CLAUDE.md "Commands" section** still says the commands live on `feat/c0-contract`. Update it through the command center once C0 merges.
@@ -13,7 +12,9 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 - [ ] **Guard set for this repo** (decisions 2026-12-22): held until guard-core p24 is settled (Arvin, "Do what is best"). It needs its own Touch ID helper. The command center briefs a fresh helper then (Read tool only, on the named reference files). Needed before the first D1 server write, not before C0 or wave 1.
 - [ ] **Update Deshorn on WhatsApp** (Arvin's commitment, Dec 21 meeting; Deshorn asked again 2026-12-21 22:10 ET). The command center drafted the text; the send is Arvin's. Later updates: when the staging link is ready, and when the Phase C options and costs are ready.
 - [ ] **Lead detail view** (Deshorn, WhatsApp 2026-12-21 22:10 ET: "click on the lead and expand"). Public fields in T3 (Phases A and B); contacts and "what they do" in Phase C (`docs/PLAN.md` § 5).
-- [ ] **Repo move to `akosiArvin081596`** (decision 2026-12-22). The transfer was started 2026-12-22 01:50 ET and waits for Arvin's accept, which expires after one day. Then the lead repoints `origin`, pushes C0, updates PR #1, and the command center applies the staged CLAUDE.md change.
+- [ ] **Make the GHCR packages public** (D1 § 13 H9, approved 2026-12-22) after the first publish.
 
 ## Closed
+- [x] Branch protection on `main`: ruleset `protect-main` applied 2026-12-22 after the repo went public (D1 § 13 H7).
+- [x] Repo move to `akosiArvin081596`: transfer accepted, `origin` repointed, C0 pushed, repo public (2026-12-22).
 - [x] ~~Pin the MinIO image~~: moot. The C0 trim dropped MinIO and file storage (2026-12-22).

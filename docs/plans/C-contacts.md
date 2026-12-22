@@ -1,6 +1,6 @@
 # Phase C · contacts and the "who they are, what they do" view · plan file (HIGH)
 
-- Status: **draft for Arvin's approval. Plan only, no code.** Written on 2026-12-22 by the Liquor License lead, on Arvin's "Yes" to "Lead writes the Phase C plan now? Recommendation: yes, plan only." (`docs/decisions.md`).
+- Status: **approved 2026-12-22** (Arvin, "Yes to all phase C": § 9 Q1–Q5, as recommended; `docs/decisions.md`). C-R is running in its own read-only session; C1 is assigned after C0 merges. Written on 2026-12-22 by the Liquor License lead, on Arvin's "Yes" to "Lead writes the Phase C plan now? Recommendation: yes, plan only." (`docs/decisions.md`).
 - Tier: **HIGH**. It covers personal data (owner names, emails and phones), outside paid systems, money (provider spend) and legal exposure (TCPA, DNC, CAN-SPAM).
 - Settled before this plan (`docs/decisions.md`, 2026-12-22, Arvin "Yes to all 16", items 14–16):
   - no reuse of DOX's Apollo key;
