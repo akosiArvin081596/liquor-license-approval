@@ -11,7 +11,7 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 - [ ] **Comptroller developer account** (Arvin's step, when C1b starts): create the free profile at `data-secure.comptroller.texas.gov` and store the API key.
 - [ ] **Ask Deshorn:** count NY grocery and drug stores as leads, or not (1,130 or 1,510 a month; `docs/plans/C-contacts.md` § 2).
 - [ ] **CI action upgrades and Dependabot** (D1 follow-up, Arvin "Yes to all 21", item 20): upgrade the SHA-pinned actions in `ci.yml` and `publish-staging.yml` to their current major versions, and add a Dependabot `github-actions` config. Dependabot PRs need Arvin's go to merge.
-- [ ] **Merge the licence-type label lists** (lead, after T2 and T3 both land; item 13): fold T3's own code-to-label list into T2's `src/lib/categories.ts`, or one shared module, with one test.
+- [x] **Merge the licence-type label lists** (item 13): done in PR #13 (`3e4a93e`). TABC's names now sit in `src/lib/categories.ts` next to the category codes, with a test that every category code has a name.
 - [ ] **Shared e2e sign-in helper** (lead): `e2e/shell.spec.ts`, T3's `e2e/leads.spec.ts` and T1's specs each carry a copy. Move it to one helper after wave 1.
 - [ ] **Project CLAUDE.md commands** (lead): stage `pnpm import:tabc [--dataset=licenses|pending] [--allow-mass-removal]` for the project CLAUDE.md through the command center. The README has it.
 - [ ] **Shell spec TOTP retry** (lead): `e2e/shell.spec.ts` can hit the 10-second TOTP rate-limit window (429) when tests enrol back to back. Retry once after the window, or fold it into the shared sign-in helper.
@@ -19,9 +19,10 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 
 ### Must be fixed before the VPS server setup (command center, 2026-12-22)
 The command center brings the server setup to Arvin only after these are merged.
-- [ ] **D1 L-A, before the VPS role setup runs** (`docs/DEPLOYMENT.md` "Creating the database roles"): the `[ -n "$APP_PW" ] && [ -n "$MIGRATE_PW" ]` guard does not stop the snippet under `set -e`, so an empty password can go on to `CREATE ROLE`. Use an explicit `if … then exit 1`.
-- [ ] **D1 L-B, before the VPS role setup runs** (same snippet): a failed `CREATE ROLE … PASSWORD` is logged with its statement, so the password can reach the db log. Set `log_min_error_statement = panic` for that session, and make role creation idempotent so a re-run does not fail.
-- [ ] **D1 L-C, before the first import runs on the VPS** (`deploy/staging/docker-compose.yml`): the `import` service has no `mem_limit`, so a runaway import can starve the app and database. Add a limit above the 1.28 GB peak.
+- [x] **D1 L-A, before the VPS role setup runs** (`docs/DEPLOYMENT.md` "Creating the database roles"): the `[ -n "$APP_PW" ] && [ -n "$MIGRATE_PW" ]` guard does not stop the snippet under `set -e`, so an empty password can go on to `CREATE ROLE`. Use an explicit `if … then exit 1`.
+- [x] **D1 L-B, before the VPS role setup runs** (same snippet): a failed `CREATE ROLE … PASSWORD` is logged with its statement, so the password can reach the db log. Set `log_min_error_statement = panic` for that session, and make role creation idempotent so a re-run does not fail.
+- [x] **D1 L-C, before the first import runs on the VPS** (`deploy/staging/docker-compose.yml`): the `import` service has no `mem_limit`, so a runaway import can starve the app and database. Add a limit above the 1.28 GB peak.
+Fixed in PR #12 (`docs/plans/D1-vps-must-fix.md`, approved by Arvin 2026-12-22): `deploy/staging/create-roles.sh` and `create-roles.sql`, `mem_limit: 1536m`, and `deploy/staging/test/create-roles.test.sh` in CI.
 
 ### Wave-1 review Lows (2026-12-22; the reviews are in `chat-summaries/liquor-license-approval/`, files 0800, 0802, 0806, 0811, 0823 and 0902 ET)
 T2 import (PR #5):

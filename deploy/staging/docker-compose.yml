@@ -48,6 +48,9 @@ services:
       SOCRATA_APP_TOKEN: ${SOCRATA_APP_TOKEN:-}
     # Outbound HTTPS to data.texas.gov needs the default network as well.
     networks: [backend, default]
+    # A runaway import is killed instead of starving the app and db on the shared VPS. The
+    # measured peak is 1.28 GB RSS on 130K rows (T2); setup step 6 asks for 1.5 GB free.
+    mem_limit: 1536m
     depends_on:
       db:
         condition: service_healthy
