@@ -133,6 +133,45 @@ describe("admin endpoint rules", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).role).toBe("admin");
   });
 
+  it("set-role with userId sent as an array is refused, so the self check can't be skipped", async () => {
+    const admin = await enrolledUser("admin");
+    const before = (await auditRows(admin.id)).length;
+    expect((await post("/admin/set-role", { userId: [admin.id], role: "staff" }, admin.cookie)).status).toBe(400);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).role).toBe("admin");
+    expect(await auditRows(admin.id)).toHaveLength(before);
+  });
+
+  it("ban-user with userId sent as an array is refused, and nothing changes", async () => {
+    const admin = await enrolledUser("admin");
+    const { user } = await auth.api.createUser({ body: { email: newEmail("array-ban"), name: "Invitee", role: "staff" } });
+    await prisma.$transaction((tx) => issueSetPasswordLink(tx, user.id));
+    const before = (await auditRows(user.id)).length;
+
+    expect((await post("/admin/ban-user", { userId: [user.id] }, admin.cookie)).status).toBe(400);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).banned).toBe(false);
+    expect(await prisma.verification.count({ where: { value: user.id } })).toBe(1);
+    expect(await auditRows(user.id)).toHaveLength(before);
+  });
+
+  it("every other admin write that takes a userId refuses a non-string one", async () => {
+    const admin = await enrolledUser("admin");
+    const target = await createUser("staff");
+    const before = (await auditRows(target.id)).length;
+    for (const [path, extra] of [
+      ["/admin/unban-user", {}],
+      ["/admin/remove-user", {}],
+      ["/admin/impersonate-user", {}],
+      ["/admin/revoke-user-sessions", {}],
+      ["/admin/update-user", { data: { name: "Renamed" } }],
+    ] as const) {
+      for (const userId of [[target.id], "", 42]) {
+        expect((await post(path, { userId, ...extra }, admin.cookie)).status, `${path} ${JSON.stringify(userId)}`).toBe(400);
+      }
+    }
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({ name: "Test staff" });
+    expect(await auditRows(target.id)).toHaveLength(before);
+  });
+
   it("ban-user voids the user's set-password links", async () => {
     const admin = await enrolledUser("admin");
     const { user } = await auth.api.createUser({ body: { email: newEmail("banned-invitee"), name: "Invitee", role: "staff" } });
