@@ -63,8 +63,11 @@ SHA-256, never edited by hand on the server.
    reload; `certbot --nginx -d liquor-staging.alchemydev.io`.
 7. First admin (Arvin's step), in the app directory after the first deploy:
    `docker compose --env-file state/current.env run --rm -e FIRST_ADMIN_EMAIL -e FIRST_ADMIN_NAME -e FIRST_ADMIN_PASSWORD migrate node prisma/seed/first-admin.ts`.
-   `-e NAME` with no value passes it from the shell environment, so the password is never on the
-   command line. Then TOTP enrollment at first sign-in.
+   `-e NAME` with no value passes it from the shell environment, so no value is on the command
+   line; pass whichever `FIRST_ADMIN_*` values the script's header lists. The `migrate` and
+   `import` services read the same `.env` as the app (`env_file: .env`), so the script gets
+   `BETTER_AUTH_URL` (`https://liquor-staging.alchemydev.io`) to build the one-time link. Then TOTP
+   enrollment at first sign-in.
 
 Any manual `docker compose` command in the app directory takes `--env-file state/current.env`,
 which supplies the pinned `APP_IMAGE` and `TOOLS_IMAGE`; without it compose refuses to start.
