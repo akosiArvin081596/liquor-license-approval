@@ -66,7 +66,10 @@ Principal words: Arvin, "Yes to all 16" (2026-12-22), item 6: "First admin and i
   - `entityType` `user`, `entityId` the target user;
   - `data: { via: "api", ... }`, holding at most the new role, or the **names** of the fields `update-user` changed.
   - Never passwords, tokens, links, emails or field values. For `revoke-user-session`, the target user is looked up from the session before it is deleted. The token is never stored.
-- The hook logic lives in `src/server/users/auth-hooks.ts`, where it can be tested; the block calls it. That needs **one import line** above the block (Q2). Without it, the same logic goes inline in the block, using the `prisma` and `APIError` that are already imported.
+- The hook logic lives in `src/server/users/auth-hooks.ts`, where it can be tested; the block calls it. **Lead, Q2 yes (2026-12-22):**
+  - T1 adds one import line at the top of `src/lib/auth.ts` (`import { … } from "../server/users/auth-hooks.ts"`), plus the calls inside the hooks block. No other line outside the block changes.
+  - `auth-hooks.ts` must not import `src/lib/auth.ts`, since that would be a cycle. It may use `prisma`, `APIError` and `getSessionFromCtx`.
+  - D1's `advanced.ipAddress` key stays D1's. Whichever of T1 and D1 merges second merges `main` into its branch.
 
 ### 4.2 `src/server/users/**` (no Next.js imports, so the seed script can use it)
 - `invites.ts`:
@@ -91,8 +94,10 @@ Principal words: Arvin, "Yes to all 16" (2026-12-22), item 6: "First admin and i
   - an "Invite user" dialog. After submit it shows the link once, with a Copy button, and a note that the app sends no email;
   - row actions with a confirm dialog;
   - a layout that works at 1280 and 390 px.
-- **New page, outside T1's file list (Q5):** `src/app/(auth)/sign-in/set-password/**`.
-  - It reads the token from the fragment and asks for the new password twice (min 12).
+- **New page `src/app/(auth)/sign-in/set-password/**`** (lead, Q5 yes, 2026-12-22: the page is T1's; `src/proxy.ts` stays unchanged).
+  - It reads the token from the fragment.
+  - **It checks the token server-side before showing the form.** The browser sends the token in the body of a Server Action POST (never in a URL), and the action looks up the unexpired `reset-password:` row. Used, expired and unknown links all get the same result.
+  - Then it asks for the new password twice (min 12).
   - It calls Better Auth's `POST /api/auth/reset-password`, then sends the person to `/sign-in` with a "password set" note.
   - At first sign-in, C0's existing flow sends them to `/two-factor/setup`.
   - An expired or used link shows one neutral message: "This link has expired or was already used; ask an admin for a new one".
@@ -110,7 +115,7 @@ Principal words: Arvin, "Yes to all 16" (2026-12-22), item 6: "First admin and i
   - `ssh <staging host> 'cd <app dir> && docker compose run --rm -T -e FIRST_ADMIN_EMAIL=… -e FIRST_ADMIN_NAME=… <tools service> node prisma/seed/first-admin.ts' | pbcopy`
   - `-T` gives no TTY. Stdout holds only the link, and it goes straight into the clipboard. The agent never prints it.
   - D1 needs `BETTER_AUTH_URL` in that container's environment. I flag this to D1 and the lead; T1 does not edit D1's files.
-- **README:** the "First admin" lines change to match. This is the only README edit (Q5).
+- **README:** only the "First admin" lines change, to match (lead, Q5). The lead adds `pnpm import:tabc` elsewhere in the README after T2 merges.
 
 ### 4.5 Not in T1
 - The TOTP QR code (needs a package ask).
@@ -133,6 +138,7 @@ Vitest (`src/lib/auth.hooks.test.ts`, `src/server/users/*.test.ts`) and Playwrig
 |---|---|
 | A staff session is refused for every admin Server Action (invite, new link, role, deactivate, reactivate, reset 2FA), and nothing changes. An admin is allowed. | the actions don't exist |
 | An invite link sets a password once; a second use fails; an expired link fails; a new link voids the old one | no invite flow |
+| The set-password page's server-side check gives the same result for a used, an expired and an unknown token | no page |
 | A deactivated user can't sign in (`BANNED_USER`) and their sessions are gone; reactivate restores sign-in | no deactivate action |
 | A 2FA reset forces re-enrollment: next sign-in has no 2FA, `/two-factor/enable` and verify then succeed (no `TOTP_ALREADY_ENABLED`) | no reset action |
 | Audit rows for every UI action, in the same transaction: a forced audit failure rolls the change back | no actions |
@@ -155,8 +161,8 @@ The first-admin test needs a database with no admin in it, so it creates a throw
 
 ## 8. Questions for Arvin (via the command center; the lead answers Q2)
 1. **Invite and new-password links expire after 24 hours** and work once? Recommend **yes**.
-2. **(Lead) May T1 add one import line at the top of `src/lib/auth.ts`,** so the hook logic lives in a tested module? It doesn't touch D1's `advanced` key. Recommend **yes**. The fallback is inline code in the block.
+2. **(Lead) May T1 add one import line at the top of `src/lib/auth.ts`,** so the hook logic lives in a tested module? **Answered by the lead, 2026-12-22: yes, with limits** (§ 4.1).
 3. **Refuse `/admin/set-user-password` for everyone?** It lets an admin type another person's password, which item 6 rules out. Recommend **yes**.
 4. **A "new link" action** for a user whose invite expired or who forgot their password (it signs them out everywhere)? And `first-admin.ts --new-link`, for when your own link expires before you use it? Recommend **yes** to both.
-5. **Add `src/app/(auth)/sign-in/set-password/**` and the README "First admin" lines to T1's files?** The invitee isn't signed in, and `/sign-in/...` already passes the cookie gate, so `src/proxy.ts` stays unchanged. Recommend **yes**.
+5. **Add `src/app/(auth)/sign-in/set-password/**` and the README "First admin" lines to T1's files?** The invitee isn't signed in, and `/sign-in/...` already passes the cookie gate, so `src/proxy.ts` stays unchanged. **Answered by the lead, 2026-12-22: yes, with limits.** The page checks the token server-side and shows one error for used, expired and unknown links. In the README, only the "First admin" lines change (§ 4.3, § 4.4).
 6. **Keep link tokens as plain text** (Better Auth's default; session tokens are the same)? The alternative is `verification.storeIdentifier: "hashed"`, a one-line auth-config change outside T1's region, which the lead would add as an amendment. Recommend **keep plain now**, with a `docs/TASKS.md` item to revisit before production (D2).
