@@ -11,7 +11,7 @@ import { LEAD_CATEGORY_LABELS } from "@/lib/domain";
 import { requirePageUser } from "@/lib/page-guards";
 import { getSourceAsOf } from "@/server/leads/as-of";
 import { licenseCounties, searchLicenses } from "@/server/leads/licenses";
-import { parseLeadSearch, type ListSearch, type RawSearchParams } from "@/server/leads/search-params";
+import { parseLeadSearch, searchHref, type ListSearch, type RawSearchParams } from "@/server/leads/search-params";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -60,5 +60,5 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
 async function listLicenses(search: ListSearch) {
   const result = await searchLicenses(prisma, search, new Date());
-  return { ...result, rows: result.rows.map(licenseRow) };
+  return { ...result, rows: result.rows.map((row) => licenseRow(row, searchHref("/search", search))) };
 }

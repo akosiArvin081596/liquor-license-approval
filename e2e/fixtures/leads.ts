@@ -18,7 +18,13 @@ export type LicenseFixture = {
   zip5: string;
   daysAgo: number;
   removed?: boolean;
+  /** Set by createLeadFixtures: the row id (detail URLs) and the made-up TABC number. */
+  id?: string;
+  key?: string;
 };
+
+/** Every fixture row has this made-up premises address; only the city and ZIP differ. */
+export const FIXTURE_STREET = "1200 Example Industrial Blvd";
 
 export type PendingFixture = Omit<LicenseFixture, "daysAgo"> & { daysAgo: number; status: string };
 
@@ -70,31 +76,47 @@ export async function createLeadFixtures(prisma: PrismaClient, now = new Date())
   const today = texasToday(now);
   const licenses = licenseFixtures(token);
   const pending = pendingFixtures(token);
+  for (const f of [...licenses, ...pending]) {
+    f.id = `e2e-t3-${randomUUID()}`;
+    f.key = `${PREFIX}${randomUUID()}`;
+  }
 
   await prisma.license.createMany({
     data: licenses.map((f) => ({
-      licenseId: `${PREFIX}${randomUUID()}`,
+      id: f.id,
+      licenseId: f.key!,
       licenseType: f.licenseType,
       category: f.category,
+      tier: f.category === "distributor" ? "Distribution" : "Retail",
       tradeName: f.tradeName,
       owner: f.owner,
+      address: FIXTURE_STREET,
       city: f.city,
       zip: `${f.zip5}-0000`,
       zip5: f.zip5,
       county: f.county,
       state: "TX",
+      mailAddress: "PO Box 0000",
+      mailCity: f.city,
+      mailState: "TX",
+      mailZip: f.zip5,
       originalIssueDate: addDays(today, -f.daysAgo),
+      currentIssuedDate: addDays(today, -f.daysAgo),
+      expirationDate: addDays(today, 730 - f.daysAgo),
+      licenseStatus: "Active",
       removedFromSourceAt: f.removed ? now : null,
     })),
   });
   await prisma.pendingApplication.createMany({
     data: pending.map((f) => ({
-      applicationId: `${PREFIX}${randomUUID()}`,
+      id: f.id,
+      applicationId: f.key!,
       licenseType: f.licenseType,
       category: f.category,
       applicationStatus: f.status,
       tradeName: f.tradeName,
       owner: f.owner,
+      address: FIXTURE_STREET,
       city: f.city,
       zip5: f.zip5,
       county: f.county,

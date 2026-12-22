@@ -13,7 +13,7 @@ import { NEW_WINDOW_DAYS_DEFAULT } from "@/lib/domain";
 import { requirePageUser } from "@/lib/page-guards";
 import { getSourceAsOf } from "@/server/leads/as-of";
 import { searchLicenses } from "@/server/leads/licenses";
-import { parseLeadSearch, type ListSearch, type RawSearchParams } from "@/server/leads/search-params";
+import { parseLeadSearch, searchHref, type ListSearch, type RawSearchParams } from "@/server/leads/search-params";
 import { newWindow } from "@/server/leads/window";
 
 export const metadata: Metadata = { title: "New approvals" };
@@ -64,5 +64,5 @@ export default async function NewApprovalsPage({ searchParams }: { searchParams:
 
 async function listLicenses(search: ListSearch, now: Date) {
   const result = await searchLicenses(prisma, search, now);
-  return { ...result, rows: result.rows.map(licenseRow) };
+  return { ...result, rows: result.rows.map((row) => licenseRow(row, searchHref("/", search))) };
 }

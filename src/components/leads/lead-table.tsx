@@ -1,7 +1,9 @@
 import { Star } from "lucide-react";
+import Link from "next/link";
 
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/cn";
 import { LEAD_CATEGORY_LABELS, type LeadCategory } from "@/lib/domain";
 
 import { formatCalendarDate } from "./format";
@@ -19,6 +21,8 @@ export type LeadRow = {
   county: string | null;
   date: Date | null;
   status?: string;
+  /** The detail view, carrying the list URL as `back`. */
+  href: string;
 };
 
 const CATEGORY_BADGE: Record<LeadCategory, BadgeProps["variant"]> = {
@@ -47,10 +51,19 @@ function LicenseType({ code }: { code: string }) {
   );
 }
 
-function Names({ row }: { row: LeadRow }) {
+// On a card, the link's ::after covers the whole card, so a tap anywhere opens the record.
+function Names({ row, stretch = false }: { row: LeadRow; stretch?: boolean }) {
   return (
     <div>
-      <div className="font-medium text-foreground">{row.tradeName ?? "No trade name given"}</div>
+      <Link
+        href={row.href}
+        className={cn(
+          "font-medium text-foreground underline-offset-4 hover:text-primary hover:underline",
+          stretch && "after:absolute after:inset-0 after:rounded-xl after:content-['']",
+        )}
+      >
+        {row.tradeName ?? "No trade name given"}
+      </Link>
       {row.owner ? <div className="text-xs text-muted-foreground">{row.owner}</div> : null}
     </div>
   );
@@ -80,7 +93,7 @@ function GroupHeading({ group }: { group: Group }) {
   );
 }
 
-/** A table from `md` up, stacked cards below it (390 px phones). Rows link to the detail view in part (b). */
+/** A table from `md` up, stacked cards below it (390 px phones). Each row links to its detail view. */
 export function LeadTable({
   rows,
   caption,
@@ -152,10 +165,10 @@ export function LeadTable({
               <article
                 key={row.id}
                 data-testid="lead-card"
-                className="space-y-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
+                className="relative space-y-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <Names row={row} />
+                  <Names row={row} stretch />
                   <span className="whitespace-nowrap text-xs text-muted-foreground">
                     {formatCalendarDate(row.date)}
                   </span>
