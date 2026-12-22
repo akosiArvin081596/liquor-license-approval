@@ -6,7 +6,6 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 - [ ] **QR code for TOTP enrollment.** Enrollment shows the setup key and an `otpauth://` link only. A QR code needs a package ask (with T1).
 - [ ] **Docker image build** is not checked locally; D1 builds it on GitHub runners and checks it first.
 - [ ] **Project CLAUDE.md "Commands" section** still says the commands live on `feat/c0-contract`. C0 merged 2026-12-22 (`9e26716`); update it through the command center.
-- [ ] **Trusted client IP for the sign-in rate limit** (D1). Better Auth keys its limit on `X-Forwarded-For` and by default trusts a single value from any client; behind a proxy that appends, it falls back to one shared bucket. D1 sets `advanced.ipAddress.trustedProxies` to the reverse proxy and has the proxy overwrite the header.
 - [ ] **Socrata app token** (Arvin's step: store it in 1Password). The first import runs without it (decision 2026-12-22); add it to the staging import once stored.
 - [ ] **Phase C build** (`docs/plans/C-contacts.md`, approved 2026-12-22): C1a and C1b next (assigned by the command center). C2 waits for the client's Hunter account and the Data Axle quote. C3 waits for the client's written DNC and consent confirmation.
 - [ ] **Comptroller developer account** (Arvin's step, when C1b starts): create the free profile at `data-secure.comptroller.texas.gov` and store the API key.
@@ -28,6 +27,7 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 - [ ] **Make the GHCR packages public** (D1 § 13 H9, approved 2026-12-22) after the first publish.
 
 ## Closed
+- [x] Trusted client IP for the sign-in rate limit (D1): `advanced.ipAddress.trustedProxies` in `src/lib/auth.ts`, the staging nginx overwrites `X-Forwarded-For`, tested in `src/lib/auth.ratelimit.test.ts`.
 - [x] Branch protection on `main`: ruleset `protect-main` applied 2026-12-22 after the repo went public (D1 § 13 H7).
 - [x] Repo move to `akosiArvin081596`: transfer accepted, `origin` repointed, C0 pushed, repo public (2026-12-22).
 - [x] ~~Pin the MinIO image~~: moot. The C0 trim dropped MinIO and file storage (2026-12-22).
