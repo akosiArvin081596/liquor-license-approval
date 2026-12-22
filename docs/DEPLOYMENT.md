@@ -82,16 +82,23 @@ SHA-256, never edited by hand on the server.
    `ALTER DATABASE <POSTGRES_DB> OWNER TO liquor_migrate;` (on Postgres 16 the `public` schema
    belongs to the database owner), then `\password liquor_migrate` and `\password liquor_app`,
    typing the passwords from `.env` at the prompt so they never sit on a command line.
-6. `systemctl daemon-reload`, then `systemctl enable --now liquor-staging-deploy.timer liquor-staging-import.timer`.
+6. Check that the VPS has about 1.5 GB of memory free (`free -m`) for the import container: the
+   TABC import peaked at 1.28 GB RSS on 130K made-up rows (T2). The VPS headroom is not checked
+   yet. Then `systemctl daemon-reload` and
+   `systemctl enable --now liquor-staging-deploy.timer liquor-staging-import.timer`.
 7. DNS A record for the hostname to the VPS; the nginx vhost from the example; `nginx -t`;
    reload; `certbot --nginx -d liquor-staging.alchemydev.io`.
 8. First admin (Arvin's step), in the app directory after the first deploy:
-   `docker compose --env-file .env --env-file state/current.env run --rm -e FIRST_ADMIN_EMAIL -e FIRST_ADMIN_NAME -e FIRST_ADMIN_PASSWORD import node prisma/seed/first-admin.ts`.
-   `-e NAME` with no value passes it from the shell environment, so no value is on the command
-   line; pass whichever `FIRST_ADMIN_*` values the script's header lists. It runs in the `import`
-   service, as `liquor_app`, which also gets `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
-   (`https://liquor-staging.alchemydev.io`) to build the one-time link. Then TOTP enrollment at
-   first sign-in.
+   `docker compose --env-file .env --env-file state/current.env run --rm -T -e FIRST_ADMIN_EMAIL -e FIRST_ADMIN_NAME import node prisma/seed/first-admin.ts`,
+   its output piped to `pbcopy` on Arvin's Mac (T1's plan § 4.4, PR #6, has the full form).
+   - `-e NAME` with no value passes it from the shell environment, so no value is on the command
+     line.
+   - `-T` is required: the script refuses to run with a TTY on stdout.
+   - The script also takes an optional `--new-link` argument, after the script path (T1's plan).
+   - It runs in the `import` service, as `liquor_app`, which also gets `DATABASE_URL`,
+     `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (`https://liquor-staging.alchemydev.io`) to build
+     the one-time link. T1 tested it with these grants.
+   - Then TOTP enrollment at first sign-in.
 
 Any manual `docker compose` command in the app directory takes
 `--env-file .env --env-file state/current.env`: `.env` supplies the values the compose file
