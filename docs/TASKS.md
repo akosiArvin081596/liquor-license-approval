@@ -24,6 +24,14 @@ The command center brings the server setup to Arvin only after these are merged.
 - [x] **D1 L-C, before the first import runs on the VPS** (`deploy/staging/docker-compose.yml`): the `import` service has no `mem_limit`, so a runaway import can starve the app and database. Add a limit above the 1.28 GB peak.
 Fixed in PR #12 (`docs/plans/D1-vps-must-fix.md`, approved by Arvin 2026-12-22): `deploy/staging/create-roles.sh` and `create-roles.sql`, `mem_limit: 1536m`, and `deploy/staging/test/create-roles.test.sh` in CI.
 
+### PR #12 review Lows (review: GO, 2026-12-22; `chat-summaries/liquor-license-approval/2026-12-22-0925-ET-liquor-license-approval-pr12-d1-must-fix-review.md`)
+- [ ] **L1, check before the first VPS import** (`deploy/staging/docker-compose.yml`, `import`): under the 1536 MB limit, Node may size its JS heap to about a quarter of it (not checked against the Node 24 source). The heap share of the 1.28 GB peak isn't measured. Either set `NODE_OPTIONS=--max-old-space-size=…` on `import`, or run the import once locally under `--memory=1536m`. Also consider `memswap_limit: 1536m` so the limit is a hard stop if the VPS has swap (not checked).
+- [ ] **L2** `deploy/staging/test/create-roles.test.sh`: the temp-dir trap is set late, so early exits leave it behind. The database-drop part of the trap can drop a `ci_roles` this run didn't create. Trap the temp dir right away, and refuse if `ci_roles` already exists.
+- [ ] **L3** `docs/DEPLOYMENT.md` "Creating the database roles" claims more than the SQL sets. Add `SET log_min_duration_statement = -1;` (and to the ordering check), or narrow the sentence.
+- [ ] **L4** `create-roles.test.sh` header: the local URL must be a superuser (the `SET log_*` lines need it).
+- [ ] **L5** `deploy/staging/create-roles.sh`: two `DATABASE_URL` lines in `.env` give a joined password instead of a stop. Refuse a value that contains a newline.
+- [ ] **L6** The test uses the host's psql (15+ for `\getenv`) rather than a container, as the plan said. CI's runner has it (run 51080375627); note it if the runner image changes.
+
 ### Wave-1 review Lows (2026-12-22; the reviews are in `chat-summaries/liquor-license-approval/`, files 0800, 0802, 0806, 0811, 0823 and 0902 ET)
 T2 import (PR #5):
 - [ ] **T2 L1** no tests for the pending >50% guard or for an active-only denominator.

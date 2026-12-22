@@ -80,7 +80,7 @@ Run the Liquor License app on staging on the CRM's shared VPS, built off-box, wi
 | Reverse proxy | nginx vhost plus certbot, as the CRM | Same | Already on the box |
 
 ## 5. Hostname
-Proposed: **`liquor-staging.alchemydev.io`** (approved 2026-12-22, "Yes to all 16"). Arvin can still change it (question 3).
+Proposed: **`liquor-staging.alchemydev.io`** (approved 2026-12-22, "Yes to all 16"). **Changed 2026-12-22 to `liquor-staging.abedubas.dev`** (Arvin: "deploy this staging to my subdomain, you choose the subdomain then use my abedubas.dev domain"; the command center chose the name). `docs/DEPLOYMENT.md` is the current source.
 
 ## 6. Steps
 1. **Read-only VPS check** (no writes):

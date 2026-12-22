@@ -79,20 +79,27 @@ SHA-256, never edited by hand on the server.
      `MIGRATE_DATABASE_URL=postgresql://liquor_migrate:<password>@db:5432/<POSTGRES_DB>`, each
      password its own `openssl rand -hex 32` (hex, so the URL needs no escaping and step 5 can
      read it);
-   - `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (`https://liquor-staging.alchemydev.io`);
+   - `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (`https://liquor-staging.abedubas.dev`);
    - `SOCRATA_APP_TOKEN`, once Arvin has stored it (optional).
 5. Create the two roles, with passwords read from `.env` and never displayed (see "Creating the
    database roles" below). On Postgres 16 the `public` schema belongs to the database owner, so
    making `liquor_migrate` the owner of the database makes it the schema's owner too.
 6. Check that the VPS has about 1.5 GB of memory free (`free -m`) for the import container: the
    TABC import peaked at 1.28 GB RSS on 130K made-up rows (T2), and the compose file caps the
-   `import` service at `mem_limit: 1536m`. The VPS headroom is not checked
+   `import` service at `mem_limit: 1536m`. The Hostinger API showed about 8.9 GiB RAM and 74 GiB
+   disk free on 2026-12-22 at 09:00 ET (read-only metrics); `free -m` on the box is not checked
    yet. Then `systemctl daemon-reload` and
    `systemctl enable --now liquor-staging-deploy.timer liquor-staging-import.timer`.
-7. DNS A record for the hostname to the VPS; the nginx vhost from the example; `nginx -t`;
-   reload; `certbot --nginx -d liquor-staging.alchemydev.io`.
-8. First admin (Arvin's step), in the app directory after the first deploy. This describes T1's
-   rewritten `prisma/seed/first-admin.ts` (PR #6), so it waits for T1 to merge:
+7. DNS for `liquor-staging.abedubas.dev`, the nginx vhost from the example, `nginx -t`, reload,
+   then `certbot --nginx -d liquor-staging.abedubas.dev`.
+   - DNS: `abedubas.dev` is served by Hostinger (`ns1`/`ns2.dns-parking.com`). On 2026-12-22 a
+     wildcard `*.abedubas.dev` already pointed at 76.13.22.110, with no CAA record. An explicit
+     A record for the hostname keeps staging in place if the wildcard ever changes.
+   - **HTTPS only:** `.dev` is on the browsers' HSTS preload list, so browsers never load it over
+     plain HTTP. The certificate must be in place before the first browser check; until then
+     the site can only be checked with `curl` on port 80.
+8. First admin (Arvin's step), in the app directory after the first deploy. It uses T1's
+   rewritten `prisma/seed/first-admin.ts` (PR #6, merged 2026-12-22 as `55e1c9d`):
    `docker compose --env-file .env --env-file state/current.env run --rm -T -e FIRST_ADMIN_EMAIL -e FIRST_ADMIN_NAME import node prisma/seed/first-admin.ts`,
    its output piped to `pbcopy` on Arvin's Mac (T1's plan § 4.4, PR #6, has the full form).
    - `-e NAME` with no value passes it from the shell environment, so no value is on the command
@@ -100,7 +107,7 @@ SHA-256, never edited by hand on the server.
    - `-T` is required: the script refuses to run with a TTY on stdout.
    - The script also takes an optional `--new-link` argument, after the script path (T1's plan).
    - It runs in the `import` service, as `liquor_app`, which also gets `DATABASE_URL`,
-     `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (`https://liquor-staging.alchemydev.io`) to build
+     `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` (`https://liquor-staging.abedubas.dev`) to build
      the one-time link. T1 tested it with these grants.
    - Then TOTP enrollment at first sign-in.
 
