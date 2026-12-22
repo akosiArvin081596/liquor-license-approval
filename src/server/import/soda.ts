@@ -17,12 +17,15 @@ export type SodaOptions = {
   random?: () => number;
 };
 
-export type PageQuery = { select: readonly string[]; order: string; limit: number; offset: number };
+/** `where` is a SoQL filter built by our own code from validated values, never from user input. */
+export type PageQuery = { select: readonly string[]; order: string; limit: number; offset: number; where?: string };
 
 export type SodaClient = {
   fetchRowsUpdatedAt(datasetId: string): Promise<Date>;
-  fetchCount(datasetId: string): Promise<number>;
+  fetchCount(datasetId: string, where?: string): Promise<number>;
   fetchPage(datasetId: string, query: PageQuery): Promise<unknown[]>;
+  /** The largest value of one field, as SODA returns it, or null for an empty dataset. */
+  fetchMax(datasetId: string, field: string): Promise<string | null>;
 };
 
 const BACKOFF_BASE_MS = 2_000;
@@ -103,9 +106,10 @@ export function createSodaClient(options: SodaOptions = {}): SodaClient {
       return new Date(seconds * 1_000);
     },
 
-    async fetchCount(datasetId) {
+    async fetchCount(datasetId, where) {
       const url = new URL(`/resource/${datasetId}.json`, baseUrl);
       url.searchParams.set("$select", "count(*)");
+      if (where) url.searchParams.set("$where", where);
       const body = await getJson(url, "row count");
       const raw = Array.isArray(body) ? (body[0] as { count?: unknown } | undefined)?.count : undefined;
       const count = Number(raw);
@@ -115,15 +119,27 @@ export function createSodaClient(options: SodaOptions = {}): SodaClient {
       return count;
     },
 
-    async fetchPage(datasetId, { select, order, limit, offset }) {
+    async fetchPage(datasetId, { select, order, limit, offset, where }) {
       const url = new URL(`/resource/${datasetId}.json`, baseUrl);
       url.searchParams.set("$select", select.join(","));
+      if (where) url.searchParams.set("$where", where);
       url.searchParams.set("$order", order);
       url.searchParams.set("$limit", String(limit));
       url.searchParams.set("$offset", String(offset));
       const body = await getJson(url, `page at offset ${offset}`);
       if (!Array.isArray(body)) throw new ImportError(`SODA page at offset ${offset} is not a JSON array`);
       return body;
+    },
+
+    async fetchMax(datasetId, field) {
+      const url = new URL(`/resource/${datasetId}.json`, baseUrl);
+      url.searchParams.set("$select", `max(${field}) AS max_value`);
+      const body = await getJson(url, "max value");
+      if (!Array.isArray(body)) throw new ImportError("SODA max value response is not a JSON array");
+      const raw = (body[0] as { max_value?: unknown } | undefined)?.max_value;
+      if (raw === undefined || raw === null) return null;
+      if (typeof raw !== "string") throw new ImportError("SODA max value is not a string");
+      return raw;
     },
   };
 }

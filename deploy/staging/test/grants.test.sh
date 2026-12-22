@@ -102,6 +102,20 @@ allowed 'read "AuditLog"' 'SELECT count(*) FROM "AuditLog";'
 allowed 'update other tables' 'UPDATE "user" SET name = name WHERE false;'
 allowed 'delete from other tables' 'DELETE FROM "user" WHERE false;'
 
+# The C1a Comptroller tables get full DML from grants.sql's ALL TABLES grant, with no edit there.
+for table in MixedBeverageReceipt FranchiseTaxpayer; do
+  for privilege in SELECT INSERT UPDATE DELETE; do
+    # db execute prints no query results, so a missing privilege raises instead.
+    if sql <<<"DO \$\$ BEGIN IF NOT has_table_privilege('liquor_app', '\"$table\"', '$privilege') THEN RAISE EXCEPTION 'missing'; END IF; END \$\$;"; then
+      printf 'ok: liquor_app holds %s on "%s"\n' "$privilege" "$table"
+    else
+      fail "liquor_app should hold $privilege on \"$table\": $OUT"
+    fi
+  done
+done
+allowed 'update "MixedBeverageReceipt"' 'UPDATE "MixedBeverageReceipt" SET "permitNumber" = "permitNumber" WHERE false;'
+allowed 'delete from "FranchiseTaxpayer"' 'DELETE FROM "FranchiseTaxpayer" WHERE false;'
+
 denied 'update "AuditLog"' 'UPDATE "AuditLog" SET action = action WHERE false;' \
   'permission denied for table AuditLog'
 denied 'delete from "AuditLog"' 'DELETE FROM "AuditLog" WHERE false;' \
