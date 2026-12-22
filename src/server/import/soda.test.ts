@@ -127,6 +127,23 @@ describe("SODA client", () => {
     expect(calls[1].url.pathname).toBe("/api/views/abcd-1234.json");
   });
 
+  it("sends $where on a page and a count only when one is given", async () => {
+    const { soda, calls } = client([json([]), json([{ count: "3" }]), json([]), json([{ count: "9" }])]);
+    const where = "obligation_end_date_yyyymmdd > '2026-07-31'";
+    await soda.fetchPage("abcd-1234", { ...query, where });
+    expect(await soda.fetchCount("abcd-1234", where)).toBe(3);
+    await soda.fetchPage("abcd-1234", query);
+    await soda.fetchCount("abcd-1234");
+    expect(calls.map((c) => c.url.searchParams.get("$where"))).toEqual([where, where, null, null]);
+  });
+
+  it("reads a field's max value, or null when the dataset is empty", async () => {
+    const { soda, calls } = client([json([{ max_value: "2026-12-31T00:00:00.000" }]), json([{}])]);
+    expect(await soda.fetchMax("abcd-1234", "obligation_end_date_yyyymmdd")).toBe("2026-12-31T00:00:00.000");
+    expect(calls[0].url.searchParams.get("$select")).toBe("max(obligation_end_date_yyyymmdd) AS max_value");
+    expect(await soda.fetchMax("abcd-1234", "obligation_end_date_yyyymmdd")).toBeNull();
+  });
+
   it("rejects a malformed count or metadata", async () => {
     await expect(client([json([{ count: "many" }])]).soda.fetchCount("abcd-1234")).rejects.toThrow("whole number");
     await expect(client([json({})]).soda.fetchRowsUpdatedAt("abcd-1234")).rejects.toThrow("rowsUpdatedAt");
