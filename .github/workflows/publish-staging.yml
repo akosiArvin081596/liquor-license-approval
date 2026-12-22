@@ -1,0 +1,107 @@
+name: Publish staging
+
+# Builds the staging images on GitHub-hosted runners and pushes them to GHCR. The VPS
+# pulls `:staging` on its own systemd timer (deploy/staging/), so no workflow here
+# holds a VPS host, user or key, and no runner runs on the box.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Rollback: an existing full commit SHA tag to re-point :staging to. Leave empty to build this commit."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Queued, never cancelled: a publish cut off between the two images would leave
+# :staging pointing at an app and tools image from different commits.
+concurrency:
+  group: publish-staging
+  cancel-in-progress: false
+
+env:
+  APP_IMAGE: ghcr.io/akosiarvin081596/liquor-license-approval-app
+  TOOLS_IMAGE: ghcr.io/akosiarvin081596/liquor-license-approval-tools
+
+jobs:
+  publish:
+    # Only main reaches staging: a dispatch from another branch does nothing.
+    if: (github.event_name == 'push' || inputs.image_tag == '') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the app image (runner stage)
+        id: app
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runner
+          push: true
+          tags: ${{ env.APP_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+      - name: Build and push the tools image (builder stage)
+        id: tools
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: builder
+          push: true
+          tags: ${{ env.TOOLS_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=tools
+          cache-to: type=gha,mode=max,scope=tools
+      - name: Move :staging to the digests just pushed
+        env:
+          APP_DIGEST: ${{ steps.app.outputs.digest }}
+          TOOLS_DIGEST: ${{ steps.tools.outputs.digest }}
+        # Tools first: a deploy that lands between the two moves then only migrates ahead of the
+        # old app, never runs a new app on an old schema.
+        run: |
+          docker buildx imagetools create --tag "$TOOLS_IMAGE:staging" "$TOOLS_IMAGE@$TOOLS_DIGEST"
+          docker buildx imagetools create --tag "$APP_IMAGE:staging" "$APP_IMAGE@$APP_DIGEST"
+
+  rollback:
+    if: github.event_name == 'workflow_dispatch' && inputs.image_tag != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check the tag is a full commit SHA
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if ! printf '%s' "$IMAGE_TAG" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::image_tag must be a full 40-character commit SHA"
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Re-point :staging to the existing images, without a build
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          docker buildx imagetools inspect "$APP_IMAGE:$IMAGE_TAG" >/dev/null
+          docker buildx imagetools inspect "$TOOLS_IMAGE:$IMAGE_TAG" >/dev/null
+          docker buildx imagetools create --tag "$TOOLS_IMAGE:staging" "$TOOLS_IMAGE:$IMAGE_TAG"
+          docker buildx imagetools create --tag "$APP_IMAGE:staging" "$APP_IMAGE:$IMAGE_TAG"

@@ -205,3 +205,77 @@ Proposed: **`liquor-staging.alchemydev.io`** (approved 2026-12-22, "Yes to all 1
 | H9 | Make the GHCR packages public (§ 12 Q2) | **Settings** (Arvin's yes) | Container registry docs |
 
 **Before going public** (the command center's gate): the push is done, this revised D1 is committed and pushed, and `git grep` over all pushed refs shows no real tokens or keys.
+
+## 14. Review additions (PR #1 review Lows L4, L7/H8, L8)
+- Status: proposed 2026-12-22 by the D1 writer. **Approved by Arvin 2026-12-22**: "Yes to all 21" (in the command center, answering its list, which carried questions 1–4 below with these recommendations; relayed to the D1 writer by the command center). The yes on question 1 includes giving the `app` service an explicit `environment:` list instead of `env_file`, so `MIGRATE_DATABASE_URL` never reaches the app container.
+- Source of the three items: `docs/TASKS.md:19,22,23` (review: GO, 2026-12-22).
+
+### L4 · Two database roles, so the app can't switch off the AuditLog trigger
+- **Fact:** the trigger (`prisma/migrations/20261221060000_audit_log_append_only/migration.sql:11-17`) blocks UPDATE, DELETE and TRUNCATE, but the table's owner can `ALTER TABLE … DISABLE TRIGGER`, and today the app connects as that owner (`docs/TASKS.md:19`). All ids are cuid strings (`prisma/schema.prisma:21-236`), so there are no sequences to grant.
+- **Roles** (created on the server in § 6 step 5, with passwords from `openssl rand`, never in the repo):
+  - `liquor_migrate` owns the staging database and its `public` schema. It runs `prisma migrate deploy` and `grants.sql` only. It is not a superuser.
+  - `liquor_app` owns nothing. The app and the daily import connect as it.
+  - The Postgres bootstrap superuser (`POSTGRES_USER`) is used only by the server step that creates the two roles.
+- **`deploy/staging/grants.sql`** (new; idempotent: only `GRANT`/`REVOKE`, safe to re-run):
+  - `GRANT USAGE ON SCHEMA public TO liquor_app`;
+  - `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO liquor_app`;
+  - `REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON "AuditLog" FROM liquor_app` (leaves `SELECT, INSERT`);
+  - `REVOKE ALL ON "_prisma_migrations" FROM liquor_app`.
+- **How it runs:** the deploy script runs `migrate`, then `grants.sql`, both in the `-tools` container as `liquor_migrate`. `grants.sql` goes through `prisma db execute --file` (Prisma 7.10.1 `prisma db execute --help`: it reads the datasource from the Prisma config, and takes `--file` or `--stdin`), so the tools image needs no `psql`. Then `up -d app`.
+- **Server `.env`:** `DATABASE_URL` (as `liquor_app`, for `app` and `import`) and `MIGRATE_DATABASE_URL` (as `liquor_migrate`, for `migrate`). In `docker-compose.yml`, the `migrate` service maps `DATABASE_URL: ${MIGRATE_DATABASE_URL}`, so the app never sees the owner's URL.
+- **Test** (fails on the old code: today there is no `grants.sql`, and the owner can do all three): `deploy/staging/test/grants.test.sh` creates a throwaway role on a migrated database, applies `grants.sql`, then checks that the role can `INSERT` into `"AuditLog"` and that `UPDATE`, `DELETE` and `TRUNCATE` fail with `permission denied` (privilege check, before the trigger), then drops the role. It runs locally against the writer's own database in `llapp-c0-pg`, and in CI against the CI Postgres service (question 2).
+- **Rollback:** point `DATABASE_URL` back at the owner role (a server `.env` change on Arvin's yes). `grants.sql` changes no data.
+
+### L7 / H8 · Pin every action to a full commit SHA
+- **Source:** [Secure use reference](https://docs.github.com/en/actions/reference/security/secure-use), section "Using third-party actions" (read 2026-12-22, no date shown): "Pin references to actions to a commit SHA in your workflow files", and a tag "can be moved or deleted if a bad actor gains access". The same page says a SHA must be checked to come "from the action's repository and not a repository fork". It also names newer "workflow dependency lockfiles" as stronger than SHA pins; whether they are available to this repo is **not checked**, so this plan pins by SHA.
+- **Pins** (each SHA read with `gh api repos/<owner>/<action>/commits/<tag>` from the action's own repository, 2026-12-22), written as `uses: owner/action@<sha> # vX.Y.Z`:
+
+  | Action | Today | Pin to | SHA | Runtime |
+  |---|---|---|---|---|
+  | `actions/checkout` | `@v5` (ci.yml) | v5.1.0 | `fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` | node24 |
+  | `pnpm/action-setup` | `@v4` (ci.yml) | v4.4.0 | `fc06bc1257f339d1d5d8b3a19a8cae5388b55320` | node24 |
+  | `actions/setup-node` | `@v5` (ci.yml) | v5.0.0 | `a0853c24544627f65ddf259abe73b1d18a591444` | node24 |
+  | `actions/upload-artifact` | `@v4` (ci.yml) | v4.6.2 | `ea165f8d65b6e75b540449e92b4886f43607fa02` | node20 |
+  | `docker/login-action` | new (publish) | v4.8.0 | `8aa5831fb8d48d8f76594c7ddde61ae58019f550` | node24 |
+  | `docker/setup-buildx-action` | new (publish) | v4.4.1 | `f87e5991a6d7451dcb8d9637bfbc97413f497069` | node24 |
+  | `docker/build-push-action` | new (publish) | v7.4.0 | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` | node24 |
+
+- **Scope:** `ci.yml` keeps its current majors (a pin only, no behaviour change). The new `publish-staging.yml` starts on the current docker majors, which run on node24 (the v3/v6 lines run on node20). Newer majors exist for the ci.yml actions (checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7); upgrading them is a separate follow-up (question 3).
+- **Keeping pins current:** the same page says Dependabot version updates work with SHA-pinned actions, but "will not create alerts for actions pinned to SHA values". A `.github/dependabot.yml` for `github-actions` is not in D1's file list; it would be a follow-up (question 3).
+
+### L8 · Migration drift check in CI
+- **Sources:**
+  - Prisma 7.10.1, `prisma migrate diff --help` (the installed CLI, read 2026-12-22): one `--from-…` and one `--to-…` from `--from-empty/--to-empty`, `--from-schema/--to-schema`, `--from-migrations/--to-migrations`, `--from-config-datasource/--to-config-datasource`; `--exit-code` gives "Empty: 0, Error: 1, Not empty: 2"; `--config` takes a "Custom path to your Prisma config file".
+  - [Upgrade to Prisma ORM 7](https://www.prisma.io/docs/orm/more/upgrade-guides/upgrading-versions/upgrading-to-prisma-7), "Migrate diff changes" (read 2026-12-22, no date shown): `--from-url`, `--to-url`, `--from-schema-datasource`, `--to-schema-datasource` and `--shadow-database-url` are removed; the shadow database is configured in `prisma.config.ts`.
+  - [Prisma Config reference](https://www.prisma.io/docs/orm/reference/prisma-config-reference) (read 2026-12-22, no date shown): `datasource.shadowDatabaseUrl`, "Connection URL to the shadow database used by Prisma Migrate".
+  - [Shadow database](https://www.prisma.io/docs/orm/prisma-migrate/workflows/shadow-database) (read 2026-12-22, no date shown): `migrate diff` needs a shadow database with `--from-migrations` or `--to-migrations`, and `url` and `shadowDatabaseUrl` must differ.
+  - No Prisma page read shows a CI drift-check example (not stated).
+- **Local proof** (2026-12-22, own databases `llapp_d1` and `llapp_d1_shadow` in `llapp-c0-pg`):
+  - without a shadow URL, 7.10.1 refuses: "You must set `datasource.shadowDatabaseUrl` in your `prisma.config.ts` if you want to diff a migrations directory";
+  - with a separate config that sets it: `--from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code` printed "No difference detected." and exited 0 on `main`; with a made-up extra model in a scratch copy of the schema it exited 2.
+- **It fits cleanly.** The step:
+  - a new CI-only config, `prisma/drift-check.config.ts`, the same schema and migrations paths plus `shadowDatabaseUrl: process.env["SHADOW_DATABASE_URL"]`. The shared `prisma.config.ts` is not touched, so the app and the server never carry a shadow URL;
+  - in `ci.yml`, after "Apply migrations": create a second database `ci_shadow` on the CI Postgres service, then `pnpm exec prisma migrate diff --config prisma/drift-check.config.ts --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code` with a made-up `SHADOW_DATABASE_URL`. Exit 2 (drift) or 1 (error) fails the job.
+  - How the second database is created (`psql` on the runner, or `docker exec` into the service container) is settled in the PR; `psql` on `ubuntu-latest` is **not checked**.
+- **Test:** the step itself, shown failing once in the PR's history with a made-up schema change on a throwaway commit that is then reverted, or by the local proof above if Arvin prefers no throwaway commit (question 4).
+
+### File-list changes this adds
+- **Add:** `deploy/staging/grants.sql`; `deploy/staging/test/grants.test.sh`; `prisma/drift-check.config.ts`.
+- **Modify (as the brief already lists):** `.github/workflows/ci.yml` (SHA pins, the deploy-script shell test, the grants test, the drift check); `docs/TASKS.md` (close L4, L7, L8 and the trusted-IP item).
+- `prisma/drift-check.config.ts` is a new file under `prisma/` but outside `prisma/schema.prisma` and `prisma/migrations/**`, so it doesn't touch what D1 must not edit.
+
+### As built (PR #4, after the yes)
+- **SQL without `psql`:** the grants test and the drift step's `CREATE DATABASE ci_shadow` both go through `prisma db execute --stdin`, so neither needs `psql` on the runner or in the tools image (checked locally on `llapp_d1`).
+- **Explicit environment lists** for `app`, `import` and `migrate` (`migrate` gets only `DATABASE_URL: ${MIGRATE_DATABASE_URL}`). `db` still uses `env_file`; an explicit list there is a follow-up in `docs/TASKS.md`, outside the approved scope.
+- **First admin** now runs in the `import` service, as `liquor_app`, not in `migrate`, so it no longer uses the owner role. `import` lists `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` for it.
+- **Manual compose commands** take `--env-file .env --env-file state/current.env`, because interpolation now reads `.env` (`docs/DEPLOYMENT.md`).
+- **`grants.sql`** also grants `USAGE, SELECT` on all sequences: a no-op today (cuid ids), so a future sequence doesn't fail at runtime.
+- **Tests:** `grants.test.sh` has 9 checks. It fails without `grants.sql` and, with the `"AuditLog"` REVOKE removed, on UPDATE and DELETE (Postgres lets `UPDATE … WHERE false` through: the row trigger never fires). `deploy.test.sh` has 7 tests and fails if the grants step is skipped or runs out of order.
+
+- **PR #4 review fix round** (review NO-GO 2026-12-22, one Medium): a pair that fails its health check is recorded in `state/failed.env` and skipped until `:staging` moves; the rollback is health-checked; `db` gets only `POSTGRES_*`; `:staging` moves tools first; only `main` publishes; the units have start timeouts. `NEXT_PUBLIC_APP_URL` is dropped from the server `.env` (§ 6 step 5): nothing reads it at runtime and compose doesn't pass it. Deferred Lows are in `docs/TASKS.md`.
+
+### Questions for Arvin (§ 14)
+1. **L4:** two roles as above (`liquor_migrate` owns and migrates; `liquor_app` with SELECT and INSERT only on `"AuditLog"`), and `grants.sql` run by `prisma db execute` after every migrate? Recommend **yes**.
+2. **L4 test in CI:** run `grants.test.sh` in CI too (it creates and drops a made-up role on the CI Postgres service), not only locally? Recommend **yes**: it guards the grants on every PR at no extra cost.
+3. **L7:** pin `ci.yml` at its current majors now and start `publish-staging.yml` on the current docker majors (node24); leave the ci.yml major upgrades and a Dependabot config for `github-actions` as a follow-up task? Recommend **yes**.
+4. **L8:** add the drift check with a CI-only `prisma/drift-check.config.ts`, proven by the local run above rather than a throwaway failing commit? Recommend **yes**.
