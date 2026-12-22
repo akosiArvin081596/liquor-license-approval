@@ -15,7 +15,12 @@ export const LEAD_CATEGORY_LABELS: Record<LeadCategory, string> = {
   other: "Other",
 };
 
-export const IMPORT_DATASETS = ["tabc_licenses", "tabc_pending"] as const;
+export const IMPORT_DATASETS = [
+  "tabc_licenses",
+  "tabc_pending",
+  "comptroller_mixed_beverage",
+  "comptroller_franchise",
+] as const;
 export type ImportDataset = (typeof IMPORT_DATASETS)[number];
 
 export const IMPORT_STATUSES = ["running", "succeeded", "failed"] as const;

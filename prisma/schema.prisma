@@ -121,6 +121,8 @@ enum LeadCategory {
 enum ImportDataset {
   tabc_licenses
   tabc_pending
+  comptroller_mixed_beverage
+  comptroller_franchise
 }
 
 enum ImportStatus {
@@ -225,10 +227,65 @@ model ImportRun {
   rowsRemoved         Int           @default(0)
   error               String?
 
-  licenses            License[]
-  pendingApplications PendingApplication[]
+  licenses              License[]
+  pendingApplications   PendingApplication[]
+  mixedBeverageReceipts MixedBeverageReceipt[]
+  franchiseTaxpayers    FranchiseTaxpayer[]
 
   @@index([dataset, startedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Texas Comptroller facts (C1a, docs/plans/C1a-official-facts.md). Rows come only
+// from the Comptroller import. No column holds a person's name, address or contact.
+// ---------------------------------------------------------------------------
+
+/// One month of mixed-beverage receipts for one TABC permit (dataset naix-2893), kept
+/// only when the permit matches a License. Source: Texas Comptroller.
+model MixedBeverageReceipt {
+  id                  String     @id @default(cuid())
+  /// The Comptroller's tabc_permit_number: the licence type plus TABC's license_id.
+  permitNumber        String
+  /// Null when the source number starts with 1 (an individual's); never shown.
+  taxpayerNumber      String?
+  /// The obligation period's end date.
+  obligationMonth     DateTime   @db.Date
+  liquorReceipts      Decimal?   @db.Decimal(14, 2)
+  wineReceipts        Decimal?   @db.Decimal(14, 2)
+  beerReceipts        Decimal?   @db.Decimal(14, 2)
+  coverChargeReceipts Decimal?   @db.Decimal(14, 2)
+  totalReceipts       Decimal?   @db.Decimal(14, 2)
+  firstSeenAt         DateTime   @default(now())
+  lastSeenAt          DateTime   @default(now())
+  /// Set when a row leaves the import window or the source; reads use rows where this is null.
+  removedFromSourceAt DateTime?
+  lastImportRunId     String?
+  lastImportRun       ImportRun? @relation(fields: [lastImportRunId], references: [id], onDelete: SetNull)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  @@unique([permitNumber, obligationMonth])
+  @@index([taxpayerNumber])
+}
+
+/// One active franchise taxpayer (dataset 9cir-efmm), fetched only for taxpayer numbers
+/// found in MixedBeverageReceipt. Source: Texas Comptroller (Public Domain).
+model FranchiseTaxpayer {
+  id                  String     @id @default(cuid())
+  taxpayerNumber      String     @unique
+  organizationType    String?
+  sosFileNumber       String?
+  sosCharterDate      DateTime?  @db.Date
+  sosStatusCode       String?
+  sosStatusDate       DateTime?  @db.Date
+  naicsCode           String?
+  firstSeenAt         DateTime   @default(now())
+  lastSeenAt          DateTime   @default(now())
+  removedFromSourceAt DateTime?
+  lastImportRunId     String?
+  lastImportRun       ImportRun? @relation(fields: [lastImportRunId], references: [id], onDelete: SetNull)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 }
 
 /// Append-only. A trigger in the first migration rejects UPDATE and DELETE.
