@@ -10,6 +10,7 @@ TOOLS_REPO="ghcr.io/akosiarvin081596/liquor-license-approval-tools"
 # Made-up digests.
 D1="sha256:1111111111111111111111111111111111111111111111111111111111111111"
 D2="sha256:2222222222222222222222222222222222222222222222222222222222222222"
+D3="sha256:3333333333333333333333333333333333333333333333333333333333333333"
 
 failures=0
 WORK=""
@@ -48,7 +49,16 @@ STUB
   cat >"$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 printf 'curl %s\n' "$*" >>"$STUB_WORK/calls.log"
-if [ "${STUB_HEALTH:-ok}" = ok ]; then printf '200'; else printf '502'; fi
+# STUB_HEALTH=fail fails every check; STUB_HEALTH_BAD=<digest> fails only while the last
+# `up -d app` started that digest, so a rollback to the old one can pass.
+last_up="$(grep 'compose .*up -d app' "$STUB_WORK/calls.log" | tail -1)"
+if [ "${STUB_HEALTH:-ok}" != ok ]; then
+  printf '502'
+elif [ -n "${STUB_HEALTH_BAD:-}" ] && [[ "$last_up" == *"@$STUB_HEALTH_BAD" ]]; then
+  printf '502'
+else
+  printf '200'
+fi
 STUB
 
   cat >"$WORK/bin/flock" <<'STUB'
@@ -108,7 +118,7 @@ test_new_digest_deploys_and_records_it() {
 test_failed_health_check_goes_back_to_previous_digest() {
   setup
   seed_current "$D1"
-  if STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH=fail run_script deploy; then
+  if STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH_BAD="$D2" run_script deploy; then
     fail "unhealthy: exit zero"
   fi
   local last_up
@@ -118,7 +128,67 @@ test_failed_health_check_goes_back_to_previous_digest() {
     *) fail "unhealthy: last 'up -d app' was not on the previous digest: $last_up" ;;
   esac
   grep -q "^APP_IMAGE=$APP_REPO@$D1$" "$WORK/app/state/current.env" || fail "unhealthy: current.env moved off the previous digest"
-  grep -q 'rolled back' "$WORK/out.log" || fail "unhealthy: no 'rolled back' log line"
+  grep -q "rolled back to $APP_REPO@$D1" "$WORK/out.log" || fail "unhealthy: no 'rolled back' log line"
+  grep -q "^APP_IMAGE=$APP_REPO@$D2$" "$WORK/app/state/failed.env" || fail "unhealthy: failed.env does not hold the bad digest"
+  teardown
+}
+
+test_unhealthy_rollback_is_reported() {
+  setup
+  seed_current "$D1"
+  if STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH=fail run_script deploy; then
+    fail "unhealthy rollback: exit zero"
+  fi
+  grep -q 'rollback unhealthy' "$WORK/out.log" || fail "unhealthy rollback: no 'rollback unhealthy' log line"
+  if grep -q 'rolled back to' "$WORK/out.log"; then
+    fail "unhealthy rollback: logged as a recovery"
+  fi
+  teardown
+}
+
+# The same bad :staging pair must not replace the working app on every timer run.
+test_known_bad_digest_is_not_redeployed() {
+  setup
+  seed_current "$D1"
+  STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH=fail run_script deploy || true
+  : >"$WORK/calls.log"
+  if STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH=fail run_script deploy; then
+    fail "known-bad: second run exit zero"
+  fi
+  if grep -q 'up -d app' "$WORK/calls.log"; then
+    fail "known-bad: second run restarted the app"
+  fi
+  if grep -q 'run --rm migrate' "$WORK/calls.log"; then
+    fail "known-bad: second run migrated again"
+  fi
+  grep -q "skipping known-bad $APP_REPO@$D2" "$WORK/out.log" || fail "known-bad: no 'skipping known-bad' log line"
+  teardown
+}
+
+test_known_bad_first_deploy_is_not_retried() {
+  setup
+  STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH=fail run_script deploy || true
+  : >"$WORK/calls.log"
+  if STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH=fail run_script deploy; then
+    fail "known-bad first deploy: second run exit zero"
+  fi
+  if grep -q 'up -d app' "$WORK/calls.log"; then
+    fail "known-bad first deploy: second run started the app"
+  fi
+  teardown
+}
+
+test_good_deploy_clears_known_bad() {
+  setup
+  seed_current "$D1"
+  STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_HEALTH_BAD="$D2" run_script deploy || true
+  if ! STUB_APP_DIGEST="$D3" STUB_TOOLS_DIGEST="$D3" run_script deploy; then
+    fail "fix after known-bad: exit non-zero"
+  fi
+  grep -q "^APP_IMAGE=$APP_REPO@$D3$" "$WORK/app/state/current.env" || fail "fix after known-bad: current.env not updated"
+  if [ -e "$WORK/app/state/failed.env" ]; then
+    fail "fix after known-bad: failed.env not cleared"
+  fi
   teardown
 }
 
@@ -169,6 +239,10 @@ test_import_before_any_deploy_fails() {
 test_unchanged_digest_is_a_no_op
 test_new_digest_deploys_and_records_it
 test_failed_health_check_goes_back_to_previous_digest
+test_unhealthy_rollback_is_reported
+test_known_bad_digest_is_not_redeployed
+test_known_bad_first_deploy_is_not_retried
+test_good_deploy_clears_known_bad
 test_failed_migrate_leaves_the_app_alone
 test_failed_grants_leaves_the_app_alone
 test_import_uses_the_deployed_tools_image

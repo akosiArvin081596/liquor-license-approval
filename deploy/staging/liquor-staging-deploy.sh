@@ -17,6 +17,7 @@ IMPORT_LOCK_WAIT="${LIQUOR_IMPORT_LOCK_WAIT:-900}"
 
 CURRENT="$STATE_DIR/current.env"
 PREVIOUS="$STATE_DIR/previous.env"
+FAILED="$STATE_DIR/failed.env"
 
 log() { printf 'liquor-staging-deploy: %s\n' "$*"; }
 
@@ -88,6 +89,16 @@ deploy() {
   new_app="$(digest_ref "$APP_REPO")"
   new_tools="$(digest_ref "$TOOLS_REPO")"
 
+  # :staging keeps pointing at a pair that failed its health check until a new publish or a
+  # rollback dispatch moves it; without this, every timer run would replace the working app again.
+  if [ -f "$FAILED" ]; then
+    read_state "$FAILED"
+    if [ "$new_app" = "$STATE_APP" ] && [ "$new_tools" = "$STATE_TOOLS" ]; then
+      log "FAILED: skipping known-bad $new_app (state/failed.env); publish a fix or dispatch a rollback"
+      return 1
+    fi
+  fi
+
   if [ -f "$CURRENT" ]; then
     read_state "$CURRENT"
     old_app="$STATE_APP"
@@ -117,6 +128,7 @@ deploy() {
       write_state "$PREVIOUS" "$old_app" "$old_tools"
     fi
     write_state "$CURRENT" "$new_app" "$new_tools"
+    rm -f "$FAILED"
     if [ -f "$PREVIOUS" ]; then
       read_state "$PREVIOUS"
       prev_app="$STATE_APP"
@@ -128,13 +140,22 @@ deploy() {
   fi
 
   log "FAILED: the app did not start, or $HEALTH_URL did not return 200 within ${HEALTH_TIMEOUT}s"
+  write_state "$FAILED" "$new_app" "$new_tools"
   if [ -z "$old_app" ]; then
     log "no previous deploy to go back to"
     return 1
   fi
   export APP_IMAGE="$old_app" TOOLS_IMAGE="$old_tools"
-  compose up -d app
-  log "rolled back to $old_app"
+  if ! compose up -d app; then
+    log "FAILED: rollback to $old_app did not start"
+    return 1
+  fi
+  # The old app now runs on the new schema, so it can be broken too (DEPLOYMENT.md).
+  if healthy; then
+    log "rolled back to $old_app"
+  else
+    log "FAILED: rollback unhealthy: $old_app did not return 200 within ${HEALTH_TIMEOUT}s"
+  fi
   return 1
 }
 
