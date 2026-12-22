@@ -1,6 +1,6 @@
 # T2 · TABC import · plan file (HIGH: stores owner names)
 
-- Status: **waiting for Arvin's approval. No code before his yes.**
+- Status: **approved 2026-12-22.** Arvin answered "Yes to all 21" to the command center's list, which carried § 11 Q1–Q5 as recommended. The command center relayed it the same day. The answers are recorded in § 11.
 - Written: 2026-12-22 by the T2 writer session.
 - Tier: **HIGH**. The import stores `owner`, which is often a person's name (project data rule).
 - Who: the T2 task session, in its own worktree, on this draft PR. Model: Opus 5.5 · high.
@@ -42,11 +42,26 @@ Fill `License` and `PendingApplication` from TABC's two public datasets on data.
 
 **Principal words:** none on the import's internals beyond the decisions above. The category rules are `docs/PLAN.md` § 2, from TABC's licence descriptions.
 
+**The approved live check** (Q2; 8 read-only calls, 2026-12-22 about 02:40 ET, no token, no rows fetched):
+- **Metadata.**
+  - `7hf9-qc9f`: `rowsUpdatedAt` 2026-12-21T13:33:08Z.
+  - `mxm5-tdpj`: `rowsUpdatedAt` 2026-12-21T12:55:08Z.
+  - Every field T2 selects exists under the C0 name.
+  - Types: dates are `calendar_date`; `license_id`, `application_id`, `primary_license_id` and `subordinate_license_id` are `number`; **`fb` is `number`, not a checkbox**; all other selected fields are `text`.
+- **Row counts.** `7hf9-qc9f` 129,508; `mxm5-tdpj` 812.
+- **`fb` values.** `"1"` on 21,520 rows, null on 107,988.
+- **`tier` values.** Distribution 898, Manufacturing 12,624, Other 1,682, Retail 114,304.
+  - Distribution (898) equals BB 185 + BC 97 + W 496 + X 120, so Q4's tier rule moves no row today.
+- **`license_type` holds bare codes**, and no row is missing one.
+  - Licences: AW, BB, BC, BE, BF, BG, BN, BQ, BW, C, CD, D, DS, ET, FC, G, J/JD, MB, N, NB, NE, NT, P, PR, Q, S, TR, W, X.
+  - Pending adds FB (169), LH (82), LP (6) and SD (1), which are certificate and permit applications of their own; they map to `other`.
+- **Response headers.** No `X-SODA2-Legacy-Types` header was returned, which suggests 2.1. Not relied on: the pages stay at 10,000 rows.
+
 ## 3. Assumptions
 | # | Assumption | How it's confirmed |
 |---|---|---|
-| A1 | `license_type` holds the bare codes (`MB`, `BG`, `P`…), not descriptions | Q2's code-count check. If it is wrong, every row would map to `other`; the test fixtures change to match, before staging |
-| A2 | `fb` is a checkbox (JSON `true`/`false`/null) | Q2's metadata check (`dataTypeName`). Any other value fails validation and the run fails loud, so nothing is guessed |
+| A1 | `license_type` holds the bare codes (`MB`, `BG`, `P`…), not descriptions | **Confirmed** by the live check (§ 2) |
+| A2 | ~~`fb` is a checkbox~~ **Corrected by the live check:** `fb` is a SODA number, sent as the string `"1"` or null | `foodAndBeverage` is true for a whole number above 0 and false for null or a missing field. Any other value fails validation, and the run fails loud |
 | A3 | Date fields are floating timestamps, read as Texas calendar dates | Docs above. The parser takes the `YYYY-MM-DD` part and never passes a zone-less string to `new Date()`, which would shift it by the machine's offset |
 | A4 | The field names in C0 § 2 are current | Q2's metadata check. In any case a missing field makes SODA return 400 for the `$select`, and the run fails loud |
 | A5 | The pending dataset has no `fb` flag, so a pending `MB`/`BG` maps to `bar`, and a pending `FB` row maps to `other` | C0 § 2 field list. The restaurant rule needs the certificate flag, which only the licence dataset has; see § 12 |
@@ -77,7 +92,7 @@ Fill `License` and `PendingApplication` from TABC's two public datasets on data.
   5. **Other:** anything else, including an empty or unknown code. No row is ever dropped.
 - `src/server/import/datasets.ts`: one config per dataset: SODA id, key field, `$select` list, row schema, mapper, `ImportDataset` value.
 - `src/server/import/map.ts`:
-  - A zod schema per source row. The key and `license_type` are required strings, and `fb` is boolean or null.
+  - A zod schema per source row. The key and `license_type` are required strings, and `fb` is a whole-number string or null (live check).
   - Mappers to the Prisma create shape:
     - `zip5` is the first 5 digits after removing non-digits, or null;
     - dates come from the `YYYY-MM-DD` part only, as UTC midnight, for `@db.Date`;
@@ -215,6 +230,11 @@ All fixtures are made up and live in the test files. There is no network: `fetch
 - **Not touched:** `prisma/schema.prisma`, `src/lib/domain.ts`, `src/lib/auth.ts`, T1, T3 and D1 files, and `README.md`. The lead may add `pnpm import:tabc` to the README's command table and to the project CLAUDE.md.
 
 ## 11. Questions for Arvin (recommendation first)
+**All five approved as recommended, 2026-12-22.** Arvin said "Yes to all 21" in the command center, answering its list, which carried these five. The command center relayed it to T2. Its notes on each:
+- Q2 covers this one set of calls only; any other call goes back through the command center.
+- Q5 is logged by the lead in `docs/decisions.md`.
+
+The questions as asked:
 1. **Approve this T2 plan?** Recommend **yes**.
 2. **May I make one read-only set of calls to data.texas.gov now, during development?** Recommend **yes**. Without them, the code-to-category mapping and the `fb` type would first meet real data on staging (A1, A2), and a wrong guess would put every row in `other`. About 8 requests, no token, no rows fetched:
    - metadata for both datasets (`/api/views/<id>.json`: field names, `dataTypeName` and `rowsUpdatedAt`);
@@ -228,7 +248,7 @@ All fixtures are made up and live in the test files. There is no network: `fetch
 
 ## 12. Not checked
 - Which SODA version data.texas.gov's `/resource/` endpoints are on (the 10,000-row pages work under either).
-- The real `license_type` values, the type of `fb`, and the `tier` values (Q2).
+- ~~The real `license_type` values, the type of `fb`, and the `tier` values~~ Checked 2026-12-22 (§ 2).
 - Whether TABC's pending dataset lists the FB certificate as its own application, linked by `primary_license_id`. If so, a later change could mark pending restaurants; T2 maps by code only.
 - TABC's daily refresh time. D1 runs at 12:00 UTC; a refresh during a run fails that run (§ 4), and the next run retries.
 - The staging VPS's free memory (D1).
