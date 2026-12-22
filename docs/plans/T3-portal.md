@@ -1,6 +1,6 @@
 # T3 · Search portal and lead detail view · plan file (HIGH)
 
-- Status: **waiting for Arvin's approval.** No code until his yes.
+- Status: **approved 2026-12-22.** Arvin, "Yes to all 21", given in the Liquor License command center and relayed by it. The answers are recorded in § 8. One answer differs from my recommendation: T3 ships as **two PRs**, (a) the lists and search, then (b) the detail view.
 - Written: 2026-12-22 by the T3 writer.
 - Tier: **HIGH**. The pages show owner names, which can be people (project data rule).
 - Who: the T3 writer, in its own worktree and draft PR. Model: Opus 5.5 · high.
@@ -117,7 +117,9 @@ Every file below is in the brief's "Owns" list. I don't touch the schema, `src/l
    - Run `pnpm db:generate && pnpm db:deploy && pnpm exec next typegen && pnpm typecheck && pnpm lint`, the related unit tests, `pnpm build`, and `pnpm test:e2e -- e2e/leads.spec.ts`.
    - A 130K-row speed check (A6) with a throwaway made-up generator in the session's scratch folder, never committed. Only timings go in the report.
    - The visual check at 1280 and 390 px on `/`, `/search`, a licence detail, a pending detail and `/pending`, with the Playwright MCP against the local build on fixture rows. Screenshots stay local, outside the repo.
-10. **Commits** (conventional; files staged by name): this plan; then queries with their tests; then components and pages; then e2e. One draft PR, about 1,000–1,400 changed lines in all. That is above the 200–400 guide, but the brief makes T3 one slice. If Arvin prefers, I split it into (a) queries and lists and (b) the detail view (question 6).
+10. **Commits** (conventional; files staged by name): this plan; then queries with their tests; then components and pages; then e2e. **Two draft PRs** (Arvin, question 6):
+    - **(a) Lists and search**, on PR #3: the queries, the filters, the three list pages, the licence type labels and the list e2e. In (a), rows don't link anywhere yet.
+    - **(b) Detail view**: the two detail routes, the detail sections, the row links and the detail e2e. How (b) stacks on (a) is the lead's call.
 
 ## 6. Tests (each fails on `main` first)
 On `main` the three pages are stubs and `src/server/leads/` does not exist, so every case below fails there: the unit tests can't import the module, and the e2e cases find the stub text instead of rows. I run them on `main` first and record the result in the PR.
@@ -159,6 +161,13 @@ On `main` the three pages are stubs and `src/server/leads/` does not exist, so e
 - **Rollback:** no deploy and no migration. Revert the squash commit through a PR; the pages go back to stubs.
 
 ## 8. Questions for Arvin (recommendation first)
+**Answered 2026-12-22.** Arvin said "Yes to all 21", answering the command center's list, which carried these recommendations (relayed by the Liquor License command center):
+- Q1 yes.
+- Q2 yes. The lead merges my list with T2's after both land.
+- Q3, Q4 and Q5 yes.
+- Q6: **two PRs**, (a) the lists and search, then (b) the detail view. This was the command center's recommendation, not mine, so T3 stays near the house guide of about 200–400 changed lines per PR.
+
+The questions as asked:
 1. **TABC record link:** TABC documents no link that opens one licence. Link the detail view to TABC's Public Inquiry home (`https://apps.tabc.texas.gov/publicinquiry/`) with the licence number beside it to copy, plus a link to the dataset page on data.texas.gov? Recommend **yes**.
 2. **Licence type labels:** T3 keeps its own code-to-label list from TABC's descriptions page, and swaps to T2's list later if T2 adds one? Recommend **yes**.
 3. **Order on the statewide view:** distributors first, then Harris and Montgomery, then newest? Recommend **yes**: Deshorn said "especially distributors", and the focus counties still come before the rest of the state.
