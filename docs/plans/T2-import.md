@@ -140,6 +140,11 @@ Size: about 600–800 changed lines without tests, which is above the 200–400 
 ## 7. Tests (each fails on `main` first: the modules don't exist there)
 All fixtures are made up and live in the test files. There is no network: `fetch` is a fake.
 
+**DB test pattern** (the lead, 2026-12-22, for both T2 and T3):
+- Test files run one at a time. `fileParallelism: false` and the Playwright `workers` and `fullyParallel` settings stay as they are, and no DB test uses `describe.concurrent` or `test.concurrent`.
+- `run.test.ts` is the only T2 file that touches the database. It clears only `License`, `PendingApplication` and `ImportRun`, at its start in `beforeAll`. In `afterAll` it always restores the made-up seed, so the restore runs even when a test fails.
+- The other T2 test files (`categories`, `map`, `soda`) don't touch the database.
+
 - `src/lib/categories.test.ts`, one case per rule:
   - each distributor code;
   - `tier` "Distribution" with an unlisted code (Q4);
