@@ -207,7 +207,7 @@ Proposed: **`liquor-staging.alchemydev.io`** (approved 2026-12-22, "Yes to all 1
 **Before going public** (the command center's gate): the push is done, this revised D1 is committed and pushed, and `git grep` over all pushed refs shows no real tokens or keys.
 
 ## 14. Review additions (PR #1 review Lows L4, L7/H8, L8)
-- Status: **proposed 2026-12-22 by the D1 writer; waits for Arvin's yes.** The rest of § 6 step 2 is approved and goes ahead. Code for L4, L7 and L8 starts on his yes.
+- Status: proposed 2026-12-22 by the D1 writer. **Approved by Arvin 2026-12-22**: "Yes to all 21" (in the command center, answering its list, which carried questions 1–4 below with these recommendations; relayed to the D1 writer by the command center). The yes on question 1 includes giving the `app` service an explicit `environment:` list instead of `env_file`, so `MIGRATE_DATABASE_URL` never reaches the app container.
 - Source of the three items: `docs/TASKS.md:19,22,23` (review: GO, 2026-12-22).
 
 ### L4 · Two database roles, so the app can't switch off the AuditLog trigger
@@ -263,6 +263,14 @@ Proposed: **`liquor-staging.alchemydev.io`** (approved 2026-12-22, "Yes to all 1
 - **Add:** `deploy/staging/grants.sql`; `deploy/staging/test/grants.test.sh`; `prisma/drift-check.config.ts`.
 - **Modify (as the brief already lists):** `.github/workflows/ci.yml` (SHA pins, the deploy-script shell test, the grants test, the drift check); `docs/TASKS.md` (close L4, L7, L8 and the trusted-IP item).
 - `prisma/drift-check.config.ts` is a new file under `prisma/` but outside `prisma/schema.prisma` and `prisma/migrations/**`, so it doesn't touch what D1 must not edit.
+
+### As built (PR #4, after the yes)
+- **SQL without `psql`:** the grants test and the drift step's `CREATE DATABASE ci_shadow` both go through `prisma db execute --stdin`, so neither needs `psql` on the runner or in the tools image (checked locally on `llapp_d1`).
+- **Explicit environment lists** for `app`, `import` and `migrate` (`migrate` gets only `DATABASE_URL: ${MIGRATE_DATABASE_URL}`). `db` still uses `env_file`; an explicit list there is a follow-up in `docs/TASKS.md`, outside the approved scope.
+- **First admin** now runs in the `import` service, as `liquor_app`, not in `migrate`, so it no longer uses the owner role. `import` lists `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` for it.
+- **Manual compose commands** take `--env-file .env --env-file state/current.env`, because interpolation now reads `.env` (`docs/DEPLOYMENT.md`).
+- **`grants.sql`** also grants `USAGE, SELECT` on all sequences: a no-op today (cuid ids), so a future sequence doesn't fail at runtime.
+- **Tests:** `grants.test.sh` has 9 checks. It fails without `grants.sql` and, with the `"AuditLog"` REVOKE removed, on UPDATE and DELETE (Postgres lets `UPDATE … WHERE false` through: the row trigger never fires). `deploy.test.sh` has 7 tests and fails if the grants step is skipped or runs out of order.
 
 ### Questions for Arvin (§ 14)
 1. **L4:** two roles as above (`liquor_migrate` owns and migrates; `liquor_app` with SELECT and INSERT only on `"AuditLog"`), and `grants.sql` run by `prisma db execute` after every migrate? Recommend **yes**.
