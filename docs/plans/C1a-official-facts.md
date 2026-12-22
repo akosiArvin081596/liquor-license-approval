@@ -142,7 +142,7 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 
 **Detail view** (second PR):
 - `src/server/leads/official-facts.ts`: `getOfficialFacts(db, lead)` returns, for a licence, the latest `MixedBeverageReceipt` for its permit key and the `FranchiseTaxpayer` for that row's taxpayer number, plus each dataset's "as of" from `getSourceAsOf`. For a pending application, or no match, it returns `null`.
-- `src/components/leads/detail/official-facts.tsx`: "Official business facts". Entity type, SOS file number, SOS charter date, SOS status and NAICS code. "Latest mixed-beverage receipts": the month, the total and the four lines, formatted only. A source line: "Source: Texas Comptroller", the dataset name and link, and "as of". With no match: "No public record found." For a pending application: "No public record found. Pending applications have no permit yet."
+- `src/components/leads/detail/official-facts.tsx`: "Official business facts". Entity type, SOS file number, SOS charter date, SOS status and NAICS code. "Latest mixed-beverage receipts": the month, the total and the four lines. The amounts are formatted on the server, and the browser only displays them; nothing is computed in the browser (house rule; the lead's note b). A source line: "Source: Texas Comptroller", the dataset name and link, and "as of". With no match: "No public record found." For a pending application: "No public record found. Pending applications have no permit yet."
 - `lead-detail.tsx`: one entry in `SECTIONS`.
 - `prisma/seed/`: a few made-up receipt and franchise rows joined to made-up seed licences, so the local view shows both states.
 
@@ -190,7 +190,8 @@ All rows are made up, with unique made-up keys (for example permit `MB9990001`, 
 - **SSN-based taxpayer numbers** (A4): never stored, queried or shown.
 - **`naix-2893` has no stated licence**: shown labelled "Source: Texas Comptroller", as approved. If Arvin withdraws it, the mixed-beverage dataset is dropped from the run and the section shows franchise facts only. That needs a different key, so in practice the section would then show nothing for TABC leads.
 - **Throttling without a token**: a few requests a day, with T2's back-off.
-- **Rollback:** code, revert the squash commits through a PR. Data: apply `down.sql` with `prisma db execute` as the owner role (it also removes the migration's history row). The C1a tables hold only public, re-importable data.
+- **Rollback:** code, revert the squash commits through a PR. Data: apply `down.sql` with `prisma db execute` as the owner role (it also removes the migration's history row). It is a by-hand rollback, **run only on Arvin's yes**: it deletes the Comptroller `ImportRun` rows and locks `ImportRun` while the enum is retyped (the lead, contract review, 2026-12-22).
+- **App rollback without the data rollback** (the lead's note a): a pre-C1a app can't read Comptroller `ImportRun` rows. Today every `ImportRun` read filters by a TABC dataset (`getSourceAsOf`), so this is safe. C1a adds no unfiltered `ImportRun` listing. The C1a tables hold only public, re-importable data.
 
 ## 9. Files
 - **Add:** `prisma/migrations/<ts>_c1a_official_facts/{migration.sql,down.sql}`; `src/server/import/comptroller/{map,datasets,run}.ts` and `{map,run}.test.ts`; `src/server/leads/official-facts.ts` and its test; `src/components/leads/detail/official-facts.tsx`.
