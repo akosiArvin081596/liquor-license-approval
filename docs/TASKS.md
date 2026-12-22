@@ -25,7 +25,13 @@ The command center brings the server setup to Arvin only after these are merged.
 Fixed in PR #12 (`docs/plans/D1-vps-must-fix.md`, approved by Arvin 2026-12-22): `deploy/staging/create-roles.sh` and `create-roles.sql`, `mem_limit: 1536m`, and `deploy/staging/test/create-roles.test.sh` in CI.
 
 ### PR #12 review Lows (review: GO, 2026-12-22; `chat-summaries/liquor-license-approval/2026-12-22-0925-ET-liquor-license-approval-pr12-d1-must-fix-review.md`)
-- [ ] **L1, check before the first VPS import** (`deploy/staging/docker-compose.yml`, `import`): under the 1536 MB limit, Node may size its JS heap to about a quarter of it (not checked against the Node 24 source). The heap share of the 1.28 GB peak isn't measured. Either set `NODE_OPTIONS=--max-old-space-size=…` on `import`, or run the import once locally under `--memory=1536m`. Also consider `memswap_limit: 1536m` so the limit is a hard stop if the VPS has swap (not checked).
+- [x] **L1, heap under the 1536 MB limit:** fixed in PR #14. `import` now sets `NODE_OPTIONS=--max-old-space-size=1024`, and `create-roles.test.sh` checks it.
+  - Local proof, 2026-12-22: 130K made-up licence rows from a fake SODA client, `node:24-alpine` under `--memory=1536m --memory-swap=1536m`.
+    - With the setting: the first import succeeded in 75 s (130,000 inserted), and a re-run found 130,000 unchanged in 3 s. Peak RSS was 1173 MB, peak heap used 887 MB.
+    - Without it: Node's default heap was about 768 MB, and the run died with "JavaScript heap out of memory" after about 52 s. It wrote no licence rows and left its `ImportRun` at `running`.
+- [ ] **Import heap margin** (follow-up to L1): the 887 MB heap peak is 87% of the 1024 MB setting, measured on made-up rows with short values. Real rows may be larger. Watch the first VPS import's result. If memory is tight, stream the pages into the upsert (the import-memory item above), or raise both limits on Arvin's yes; the VPS had about 8.9 GiB free.
+- [ ] **Stuck `ImportRun`:** a killed import leaves its `ImportRun` at `running`. Whether the next run or the portal's "as of" date handles that is not checked.
+- [ ] **Swap:** `memswap_limit` is not set, so if the VPS has swap (not checked), a runaway import can use swap before the limit stops it. Consider `memswap_limit: 1536m`.
 - [ ] **L2** `deploy/staging/test/create-roles.test.sh`: the temp-dir trap is set late, so early exits leave it behind. The database-drop part of the trap can drop a `ci_roles` this run didn't create. Trap the temp dir right away, and refuse if `ci_roles` already exists.
 - [ ] **L3** `docs/DEPLOYMENT.md` "Creating the database roles" claims more than the SQL sets. Add `SET log_min_duration_statement = -1;` (and to the ordering check), or narrow the sentence.
 - [ ] **L4** `create-roles.test.sh` header: the local URL must be a superuser (the `SET log_*` lines need it).
