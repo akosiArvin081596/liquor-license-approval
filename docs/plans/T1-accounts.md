@@ -1,6 +1,6 @@
 # T1 · Accounts · plan file (HIGH)
 
-- Status: **waiting for Arvin's approval.** No code until his yes, relayed by the command center.
+- Status: **approved by Arvin on 2026-12-22: "Yes to all 21"**, answering the command center's list of 21 items. For T1 that list carried: the plan (PR #6, commit `9df7611`), Q1 yes, Q3 yes, Q4 yes to both, and **Q6 hashed** (the command center's recommendation, not this plan's). Q2 and Q5 stand as the lead answered them. The answers are recorded in § 8.
 - Written: 2026-12-22 by the T1 writer session.
 - Tier: **HIGH** (auth, roles, the audit log). Model Opus 5.5 · high.
 - Base: `main` at `72496ea`, which contains the C0 squash-merge `9e26716` (checked with `git merge-base --is-ancestor`).
@@ -166,3 +166,14 @@ The first-admin test needs a database with no admin in it, so it creates a throw
 4. **A "new link" action** for a user whose invite expired or who forgot their password (it signs them out everywhere)? And `first-admin.ts --new-link`, for when your own link expires before you use it? Recommend **yes** to both.
 5. **Add `src/app/(auth)/sign-in/set-password/**` and the README "First admin" lines to T1's files?** The invitee isn't signed in, and `/sign-in/...` already passes the cookie gate, so `src/proxy.ts` stays unchanged. **Answered by the lead, 2026-12-22: yes, with limits.** The page checks the token server-side and shows one error for used, expired and unknown links. In the README, only the "First admin" lines change (§ 4.3, § 4.4).
 6. **Keep link tokens as plain text** (Better Auth's default; session tokens are the same)? The alternative is `verification.storeIdentifier: "hashed"`, a one-line auth-config change outside T1's region, which the lead would add as an amendment. Recommend **keep plain now**, with a `docs/TASKS.md` item to revisit before production (D2).
+
+**Answers** (Arvin, "Yes to all 21", 2026-12-22, relayed by the command center):
+- **Q1:** yes. Links expire after 24 h and work once.
+- **Q3:** yes. `/admin/set-user-password` is refused for everyone.
+- **Q4:** yes to both: the "new link" action (it signs the user out everywhere) and `first-admin.ts --new-link`.
+- **Q6: hashed now.** Set `verification: { storeIdentifier: "hashed" }` in `src/lib/auth.ts`. The lead decides whether the lead or T1 adds that key.
+  - The tests must prove the invite and new-link flows work with hashed storage.
+  - If hashed storage breaks `/reset-password`, stop and report with the evidence. Falling back to plain text needs a new answer through the command center.
+  - Effect on § 4.2: T1 writes the link row inside its own transaction, so it stores Better Auth's hash of `reset-password:<token>`: SHA-256, base64url without padding (`db/verification-token-storage.mjs:4-7`).
+  - A hashed identifier can't be matched by prefix. So "void the user's earlier links" deletes every `verification` row whose `value` is that user's id. That also clears the user's in-flight 2FA sign-in state (`plugins/two-factor/index.mjs:332`). This is harmless, because the same actions sign the user out.
+- **Q2 and Q5:** as the lead answered them (§ 4.1, § 4.3).
