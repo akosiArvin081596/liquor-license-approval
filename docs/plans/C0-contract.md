@@ -161,7 +161,7 @@ No behaviour of sign-in, 2FA, guards or the audit log changes.
 10. **Checks** (from the worktree, with the commands in the handover pointed at `llapp_c0trim`): `pnpm db:generate && pnpm db:deploy && pnpm db:seed && pnpm exec next typegen && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
 11. **Commit** with the files staged by name (§ 10), e.g. `refactor!: trim C0 to the Texas TABC lead tool`.
 12. **After Arvin's `workflow` scope** (his step):
-    - Run `gh api user --jq .login` and confirm `abedubas-alchemydev`.
+    - Run `gh api user --jq .login` and confirm `abedubas-alchemydev`. **Changed 2026-12-22:** the repo moves to `akosiArvin081596`, and the push runs as that account (`docs/decisions.md`).
     - Push with a normal push (no force).
     - Update the PR #1 body to say main is unprotected because GitHub returned 403, and that the only path into main is the lead's squash-merge of a green, reviewed PR.
     - Wait for CI with `gh pr checks --watch`.
