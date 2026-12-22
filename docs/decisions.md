@@ -188,3 +188,7 @@ The decisions below were all given in one answer. Arvin saw twenty-one questions
   4. No Keychain allow-list for `hostinger-api-key` for now. The lead asks again before server step 2.
   5. Install now.
   - Alternatives rejected: a repo-only helper (it needs swiftc plus sudo); the short sheet.
+- **2026-12-22** · **Guard install confirmed, a fresh lead for the server setup, and the first admin.** Arvin, in the command center: "Yes to all, use my work email", answering:
+  1. he saw exactly the two Touch ID sheets;
+  2. a fresh lead session runs the server setup (steps 1–12), and this lead session is archived after its handover;
+  3. the first admin is Arvin, with his work email, display name "Arvin Edubas". The email is not written here because the repo is public; it is passed on the server at step 11 only.
