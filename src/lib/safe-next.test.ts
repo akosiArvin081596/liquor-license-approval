@@ -4,8 +4,8 @@ import { safeNext } from "@/lib/safe-next";
 
 describe("safeNext only allows same-origin paths", () => {
   it("keeps a plain app path with its query", () => {
-    expect(safeNext("/applications")).toBe("/applications");
-    expect(safeNext("/applications/abc?tab=docs")).toBe("/applications/abc?tab=docs");
+    expect(safeNext("/search")).toBe("/search");
+    expect(safeNext("/search?zip5=77002&county=statewide")).toBe("/search?zip5=77002&county=statewide");
   });
 
   it("falls back to / for anything that could leave the site", () => {
@@ -13,13 +13,13 @@ describe("safeNext only allows same-origin paths", () => {
       null,
       undefined,
       "",
-      "applications",
+      "search",
       "//evil.example",
       "/\\evil.example",
       "https://evil.example/",
       "javascript:alert(1)",
       "/%2F%2Fevil.example",
-      " /applications",
+      " /search",
       "/%E0%A4%A",
     ]) {
       expect(safeNext(bad), String(bad)).toBe("/");

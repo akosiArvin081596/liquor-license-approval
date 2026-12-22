@@ -1,4 +1,4 @@
-// Liquor License Approval · v1 schema (C0 contract).
+// Liquor License Approval · v1 schema (C0 contract, trimmed to the Texas TABC lead tool).
 // Changes after C0 merges go through a lead contract-amendment PR.
 
 generator client {
@@ -37,10 +37,7 @@ model User {
   accounts   Account[]
   twoFactors TwoFactor[]
 
-  statusEvents       StatusEvent[]      @relation("StatusEventBy")
-  requestsOwned      RegulatorRequest[] @relation("RequestOwner")
-  documentsUploaded  Document[]         @relation("DocumentUploader")
-  auditLogs          AuditLog[]         @relation("AuditActor")
+  auditLogs AuditLog[] @relation("AuditActor")
 
   @@map("user")
 }
@@ -109,164 +106,129 @@ model TwoFactor {
 }
 
 // ---------------------------------------------------------------------------
-// Domain. Enum values mirror src/lib/domain.ts (a unit test keeps them equal).
+// Leads. Enum values mirror src/lib/domain.ts (a unit test keeps them equal).
+// Rows come only from the TABC import (T2); users never write them.
 // ---------------------------------------------------------------------------
 
-enum Agency {
-  TTB
-  WA_LCB
-  OR_OLCC
-}
-
-enum ApplicationStatus {
-  draft
-  filed
-  under_review
-  info_requested
-  approved
-  denied
-  withdrawn
-  renewal_due
-  renewed
-}
-
-enum StatusSource {
-  regulator_portal
-  email
-  call
-  counsel
-  internal
-}
-
-enum DeadlineKind {
-  regulator_response
-  renewal
-  filing
+enum LeadCategory {
+  distributor
+  bar
+  restaurant
+  package_store
   other
 }
 
-enum ScanStatus {
-  pending
-  clean
-  infected
+enum ImportDataset {
+  tabc_licenses
+  tabc_pending
+}
+
+enum ImportStatus {
+  running
+  succeeded
   failed
 }
 
-/// A licensed business (e.g. Liquid Legacy, Johnny Rocks).
-model Entity {
-  id           String        @id @default(cuid())
-  name         String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  facilities   Facility[]
-  applications Application[]
+/// One TABC primary license (dataset 7hf9-qc9f), keyed by TABC's license_id.
+/// "New" is computed at query time from originalIssueDate and the window.
+model License {
+  id                        String        @id @default(cuid())
+  licenseId                 String        @unique
+  licenseType               String
+  category                  LeadCategory
+  tier                      String?
+  subordinates              String?
+  foodAndBeverage           Boolean       @default(false)
+  primaryStatus             String?
+  secondaryStatus           String?
+  licenseStatus             String?
+  originalIssueDate         DateTime?     @db.Date
+  currentIssuedDate         DateTime?     @db.Date
+  expirationDate            DateTime?     @db.Date
+  statusChangeDate          DateTime?     @db.Date
+  tradeName                 String?
+  owner                     String?
+  address                   String?
+  address2                  String?
+  city                      String?
+  state                     String?
+  zip                       String?
+  zip5                      String?
+  county                    String?
+  mailAddress               String?
+  mailAddress2              String?
+  mailCity                  String?
+  mailState                 String?
+  mailZip                   String?
+  applicationId             String?
+  applicationSubmissionDate DateTime?     @db.Date
+  firstSeenAt               DateTime      @default(now())
+  lastSeenAt                DateTime      @default(now())
+  /// Set when a row leaves the source; pages show only rows where this is null.
+  removedFromSourceAt       DateTime?
+  lastImportRunId           String?
+  lastImportRun             ImportRun?    @relation(fields: [lastImportRunId], references: [id], onDelete: SetNull)
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+
+  @@index([originalIssueDate])
+  @@index([county, originalIssueDate])
+  @@index([category, originalIssueDate])
+  @@index([zip5])
+  @@index([city])
 }
 
-/// A premises an approval covers. `state` is a two-letter code.
-model Facility {
-  id           String        @id @default(cuid())
-  entityId     String
-  entity       Entity        @relation(fields: [entityId], references: [id], onDelete: Restrict)
-  name         String
-  state        String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  applications Application[]
+/// One pending original application (dataset mxm5-tdpj), keyed by TABC's application_id.
+model PendingApplication {
+  id                   String       @id @default(cuid())
+  applicationId        String       @unique
+  licenseType          String
+  category             LeadCategory
+  applicationStatus    String
+  submissionDate       DateTime?    @db.Date
+  primaryLicenseId     String?
+  subordinateLicenseId String?
+  tradeName            String?
+  owner                String?
+  address              String?
+  address2             String?
+  city                 String?
+  state                String?
+  zip                  String?
+  zip5                 String?
+  county               String?
+  firstSeenAt          DateTime     @default(now())
+  lastSeenAt           DateTime     @default(now())
+  removedFromSourceAt  DateTime?
+  lastImportRunId      String?
+  lastImportRun        ImportRun?   @relation(fields: [lastImportRunId], references: [id], onDelete: SetNull)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
-  @@index([entityId])
+  @@index([county, submissionDate])
+  @@index([zip5])
+  @@index([city])
 }
 
-/// One filing with one agency. The regulator portal stays the system of record.
-model Application {
-  id         String            @id @default(cuid())
-  entityId   String
-  entity     Entity            @relation(fields: [entityId], references: [id], onDelete: Restrict)
-  facilityId String?
-  facility   Facility?         @relation(fields: [facilityId], references: [id], onDelete: Restrict)
-  agency     Agency
-  permitType String
-  status     ApplicationStatus @default(draft)
-  filedAt    DateTime?
-  decidedAt  DateTime?
-  createdAt  DateTime          @default(now())
-  updatedAt  DateTime          @updatedAt
+/// One import of one dataset. sourceRowsUpdatedAt is the "as of" date pages show.
+model ImportRun {
+  id                  String        @id @default(cuid())
+  dataset             ImportDataset
+  status              ImportStatus  @default(running)
+  startedAt           DateTime      @default(now())
+  finishedAt          DateTime?
+  sourceRowsUpdatedAt DateTime?
+  rowsFetched         Int           @default(0)
+  rowsInserted        Int           @default(0)
+  rowsUpdated         Int           @default(0)
+  rowsUnchanged       Int           @default(0)
+  rowsRemoved         Int           @default(0)
+  error               String?
 
-  statusEvents StatusEvent[]
-  requests     RegulatorRequest[]
-  deadlines    Deadline[]
-  documents    Document[]
+  licenses            License[]
+  pendingApplications PendingApplication[]
 
-  @@index([entityId])
-  @@index([agency, status])
-}
-
-/// Every status change, with where it came from and when it was true.
-model StatusEvent {
-  id            String             @id @default(cuid())
-  applicationId String
-  application   Application        @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  from          ApplicationStatus?
-  to            ApplicationStatus
-  source        StatusSource
-  asOf          DateTime
-  note          String?
-  byId          String
-  by            User               @relation("StatusEventBy", fields: [byId], references: [id], onDelete: Restrict)
-  createdAt     DateTime           @default(now())
-
-  @@index([applicationId, createdAt])
-}
-
-/// A question or request from a regulator, and our answer.
-model RegulatorRequest {
-  id            String      @id @default(cuid())
-  applicationId String
-  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  question      String
-  ownerId       String?
-  owner         User?       @relation("RequestOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  dueAt         DateTime?
-  answeredAt    DateTime?
-  answer        String?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  documents     Document[]
-
-  @@index([applicationId])
-}
-
-model Deadline {
-  id            String       @id @default(cuid())
-  applicationId String
-  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  kind          DeadlineKind
-  dueAt         DateTime
-  doneAt        DateTime?
-  note          String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-
-  @@index([dueAt])
-  @@index([applicationId])
-}
-
-/// File metadata only; the bytes live in private object storage under `key`.
-model Document {
-  id            String            @id @default(cuid())
-  key           String            @unique
-  name          String
-  type          String
-  size          Int
-  applicationId String
-  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  requestId     String?
-  request       RegulatorRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  uploadedById  String
-  uploadedBy    User              @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
-  scanStatus    ScanStatus        @default(pending)
-  createdAt     DateTime          @default(now())
-
-  @@index([applicationId])
+  @@index([dataset, startedAt])
 }
 
 /// Append-only. A trigger in the first migration rejects UPDATE and DELETE.

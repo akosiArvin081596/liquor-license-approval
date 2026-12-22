@@ -1,6 +1,8 @@
 # C0 · contract commit · plan file (HIGH) · revised: the Texas lead-tool trim
 
-- Status: **revised 2026-12-21 for the Texas TABC lead-tool scope; approved by Arvin on 2026-12-21 ("Yes, as recommended", see `docs/decisions.md`). ON HOLD: no code until Deshorn has seen the UI mockups and Arvin says go.**
+- Status: **revised 2026-12-21 for the Texas TABC lead-tool scope; approved by Arvin on 2026-12-21 ("Yes, as recommended", see `docs/decisions.md`). The hold was lifted 2026-12-22 (Arvin, "Yes to all 16", item 1: go on the build now). Built 2026-12-22.**
+  - Built as planned, with two small additions: `src/lib/schema.leads.test.ts` also checks that a new `ImportRun` starts as `running` with zero counts, and the e2e 404 check covers `/applications`, `/applications/<id>` and `/deadlines`.
+  - Failing-first: the new cases were run on the pre-trim code (identical to 71c8005 in `src/`, `prisma/` and `e2e/`) against a database migrated with the old migrations; all 12 failed there, for the expected reasons.
   - The first version (tracker scope) was approved on 2026-12-21 ("Approve C0") and built. It stays in git history: `docs/plans/C0-contract.md` at 71c8005.
   - What it built and keeps: the repo, CI, the house design system, Better Auth with required TOTP, the append-only `AuditLog`, the app shell and Docker.
 - Written: 2026-12-21 by the Liquor License lead.
@@ -223,4 +225,4 @@ None added and none removed. The stack and C0 packages are unchanged; `@radix-ui
 
 ## 12. Questions for Arvin
 1. ~~Approve this C0-trim plan?~~ **Approved 2026-12-21: "Yes, as recommended".**
-2. When to start the build: after Deshorn has seen the mockups and Arvin says go (Arvin, 2026-12-21).
+2. ~~When to start the build~~ **Go given 2026-12-22: "Yes to all 16" (item 1).**

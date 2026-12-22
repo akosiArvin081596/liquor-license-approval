@@ -38,7 +38,7 @@ export const auth = betterAuth({
   plugins: [
     twoFactor({ issuer: APP_NAME }),
     // Least privilege for any user created without an explicit role.
-    admin({ ac, roles, defaultRole: "counsel", adminRoles: ["admin"] }),
+    admin({ ac, roles, defaultRole: "staff", adminRoles: ["admin"] }),
     // Must stay last so it can set cookies from Server Actions.
     nextCookies(),
   ],

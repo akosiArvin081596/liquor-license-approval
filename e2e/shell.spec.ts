@@ -12,9 +12,9 @@ const admin = { email: `e2e-admin-${randomUUID()}@example.test`, secret: "", bac
 let signedIn: BrowserContextOptions["storageState"];
 
 const NAV = [
-  { label: "Overview", path: "/", heading: "Overview" },
-  { label: "Applications", path: "/applications", heading: "Applications" },
-  { label: "Deadlines", path: "/deadlines", heading: "Deadlines" },
+  { label: "New approvals", path: "/", heading: "New approvals" },
+  { label: "Search", path: "/search", heading: "Search" },
+  { label: "Pending", path: "/pending", heading: "Pending applications" },
   { label: "Users", path: "/admin/users", heading: "Users" },
 ];
 
@@ -45,8 +45,8 @@ async function signInWithPassword(page: Page) {
 }
 
 test("a signed-out visit redirects to sign-in and keeps the target", async ({ page }) => {
-  await page.goto("/applications");
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Fapplications$/);
+  await page.goto("/search");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fsearch$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
@@ -62,7 +62,7 @@ test("first sign-in requires TOTP enrollment before the shell", async ({ page })
   await expect(page).toHaveURL(/\/two-factor\/setup$/);
 
   // The shell stays closed until enrollment is done.
-  await page.goto("/applications");
+  await page.goto("/search");
   await expect(page).toHaveURL(/\/two-factor\/setup$/);
 
   await page.getByLabel("Confirm your password").fill(PASSWORD);
@@ -74,13 +74,13 @@ test("first sign-in requires TOTP enrollment before the shell", async ({ page })
   await page.getByLabel("6-digit code from the app").fill(totp(admin.secret));
   await page.getByRole("button", { name: "Turn on two-factor" }).click();
 
-  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New approvals" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
 test("an enrolled admin signs in with a TOTP code and reaches the target", async ({ page }) => {
-  await page.goto("/deadlines");
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Fdeadlines$/);
+  await page.goto("/pending");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fpending$/);
   await signInWithPassword(page);
   await expect(page.getByRole("heading", { name: "Two-factor code" })).toBeVisible();
 
@@ -90,8 +90,8 @@ test("an enrolled admin signs in with a TOTP code and reaches the target", async
 
   await page.getByLabel("Code").fill(totp(admin.secret));
   await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page).toHaveURL(/\/deadlines$/);
-  await expect(page.getByRole("heading", { name: "Deadlines" })).toBeVisible();
+  await expect(page).toHaveURL(/\/pending$/);
+  await expect(page.getByRole("heading", { name: "Pending applications" })).toBeVisible();
   signedIn = await page.context().storageState();
 });
 
@@ -105,7 +105,7 @@ test("a backup code signs in once and is then spent", async ({ browser }) => {
     await page.getByLabel("Code").fill(admin.backupCode);
     await page.getByRole("button", { name: "Verify" }).click();
     if (attempt === "first") {
-      await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "New approvals" })).toBeVisible();
     } else {
       await expect(page.getByRole("alert")).toBeVisible();
       await expect(page).toHaveURL(/\/sign-in/);
@@ -126,9 +126,16 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole("heading", { level: 1, name: item.heading })).toBeVisible();
       await expect(nav.getByRole("link", { name: item.label, exact: true })).toHaveAttribute("aria-current", "page");
     }
-    await page.goto("/applications/example-id");
-    await expect(page.locator('[data-slot="documents-panel"]')).toBeVisible();
-    await expect(page.locator('[data-slot="deadlines-panel"]')).toBeVisible();
     await context.close();
   });
 }
+
+test("the old tracker routes are gone for a signed-in admin", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: signedIn });
+  const page = await context.newPage();
+  for (const path of ["/applications", "/applications/example-id", "/deadlines"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+  }
+  await context.close();
+});

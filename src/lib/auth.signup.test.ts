@@ -34,7 +34,7 @@ function cookieFrom(res: Response): string {
     .join("; ");
 }
 
-async function makeUser(role: "admin" | "staff" | "counsel") {
+async function makeUser(role: "admin" | "staff") {
   const email = `${role}-${randomUUID()}@example.test`;
   const { user } = await auth.api.createUser({
     body: { email, password: PASSWORD, name: `Test ${role}`, role },
@@ -82,10 +82,10 @@ describe("a client cannot set its own role", () => {
     expect(row.role).toBe("staff");
   });
 
-  it("counsel cannot create users", async () => {
-    const u = await makeUser("counsel");
+  it("staff cannot create users", async () => {
+    const u = await makeUser("staff");
     const cookie = await signIn(u.email);
-    const email = `made-by-counsel-${randomUUID()}@example.test`;
+    const email = `made-by-staff-${randomUUID()}@example.test`;
     const res = await post("/admin/create-user", { email, password: PASSWORD, name: "N", role: "admin" }, cookie);
     expect([401, 403]).toContain(res.status);
     expect(await prisma.user.count({ where: { email } })).toBe(0);
@@ -97,5 +97,22 @@ describe("a client cannot set its own role", () => {
         body: { email: `bad-${randomUUID()}@example.test`, password: PASSWORD, name: "Bad", role: "owner" as "admin" },
       }),
     ).rejects.toThrow();
+  });
+
+  it("the dropped counsel role cannot be assigned", async () => {
+    const email = `counsel-${randomUUID()}@example.test`;
+    await expect(
+      auth.api.createUser({
+        body: { email, password: PASSWORD, name: "Counsel", role: "counsel" as "admin" },
+      }),
+    ).rejects.toThrow();
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
+  });
+
+  it("a user created without a role gets staff", async () => {
+    const email = `no-role-${randomUUID()}@example.test`;
+    const { user } = await auth.api.createUser({ body: { email, password: PASSWORD, name: "No Role" } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(row.role).toBe("staff");
   });
 });

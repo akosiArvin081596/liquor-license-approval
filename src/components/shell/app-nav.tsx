@@ -13,9 +13,9 @@ type NavItem = { href: string; label: string; adminOnly?: boolean };
 
 // The one nav for every route (C0 contract). Task sessions do not edit it.
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: "/", label: "Overview" },
-  { href: "/applications", label: "Applications" },
-  { href: "/deadlines", label: "Deadlines" },
+  { href: "/", label: "New approvals" },
+  { href: "/search", label: "Search" },
+  { href: "/pending", label: "Pending" },
   { href: "/admin/users", label: "Users", adminOnly: true },
 ];
 
@@ -57,7 +57,7 @@ export function AppNav({ appName, userName, role }: { appName: string; userName:
         </nav>
         <div className="ml-auto flex items-center gap-3">
           <span className="hidden text-sm text-muted-foreground sm:inline">{userName}</span>
-          <Badge variant={role === "counsel" ? "cyan" : "violet"}>{role}</Badge>
+          <Badge variant="violet">{role}</Badge>
           <Button variant="ghost" size="sm" onClick={onSignOut}>
             Sign out
           </Button>

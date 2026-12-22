@@ -1,11 +1,13 @@
 # liquor-license-approval
 
-Internal tracker for liquor license and permit approvals (TTB, Washington LCB, Oregon OLCC).
-The regulator portals stay the systems of record; statuses here are entered by hand with their
-source and "as of" date. Plan: `docs/PLAN.md`. Decisions: `docs/decisions.md`.
+A lead portal of new Texas liquor license and permit approvals, for Java Lava sales: every license
+TABC first issued in the last 30 days (Harris and Montgomery counties first, plus statewide), by
+type with distributors first, searchable by county, ZIP and city. Data comes from TABC's public
+datasets on data.texas.gov through a daily import. Plan: `docs/PLAN.md`. Decisions:
+`docs/decisions.md`.
 
-Stack: Next.js 16 (App Router), Better Auth (invite-only, TOTP required, roles `admin` / `staff` /
-`counsel`), Prisma 7 + PostgreSQL 16 with an append-only audit log, Tailwind 3.4 house tokens.
+Stack: Next.js 16 (App Router), Better Auth (invite-only, TOTP required, roles `admin` / `staff`),
+Prisma 7 + PostgreSQL 16 with an append-only audit log, Tailwind 3.4 house tokens.
 
 ## Local setup
 
@@ -46,5 +48,7 @@ Locally, `E2E_CHROMIUM_PATH` can point Playwright at an already-installed Chromi
   (or `src/lib/page-guards.ts` in pages). `src/proxy.ts` is only a cookie check.
 - Every write calls `writeAudit(tx, …)` inside its own transaction. `AuditLog` rejects UPDATE,
   DELETE and TRUNCATE at the database.
-- Status changes go only along `TRANSITIONS` in `src/lib/domain.ts`.
-- Seeds, tests and CI use made-up data only.
+- The app never contacts anyone. TABC data is read-only: the import reads it, and nothing writes
+  back to TABC or data.texas.gov.
+- Seeds, tests and CI use made-up data only. Real TABC rows never go into the repo, fixtures, PRs
+  or logs.

@@ -1,88 +1,53 @@
 import { z } from "zod";
 
-// Shared domain vocabulary (C0 contract). The Prisma enums mirror these lists;
-// domain.transitions.test.ts fails if they drift apart.
+// Shared lead vocabulary (C0 contract). The Prisma enums mirror these lists;
+// domain.enums.test.ts fails if they drift apart. The TABC code-to-category
+// mapping is not here: T2 owns src/lib/categories.ts.
 
-export const AGENCIES = ["TTB", "WA_LCB", "OR_OLCC"] as const;
-export type Agency = (typeof AGENCIES)[number];
-export const AGENCY_LABELS: Record<Agency, string> = {
-  TTB: "TTB (federal)",
-  WA_LCB: "Washington LCB",
-  OR_OLCC: "Oregon OLCC",
+/** Display order: distributors first (Deshorn's priority). */
+export const LEAD_CATEGORIES = ["distributor", "bar", "restaurant", "package_store", "other"] as const;
+export type LeadCategory = (typeof LEAD_CATEGORIES)[number];
+export const LEAD_CATEGORY_LABELS: Record<LeadCategory, string> = {
+  distributor: "Distributor / wholesaler",
+  bar: "Bar",
+  restaurant: "Restaurant",
+  package_store: "Liquor / package store",
+  other: "Other",
 };
 
-export const APPLICATION_STATUSES = [
-  "draft",
-  "filed",
-  "under_review",
-  "info_requested",
-  "approved",
-  "denied",
-  "withdrawn",
-  "renewal_due",
-  "renewed",
-] as const;
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export const IMPORT_DATASETS = ["tabc_licenses", "tabc_pending"] as const;
+export type ImportDataset = (typeof IMPORT_DATASETS)[number];
 
-export const STATUS_SOURCES = ["regulator_portal", "email", "call", "counsel", "internal"] as const;
-export type StatusSource = (typeof STATUS_SOURCES)[number];
+export const IMPORT_STATUSES = ["running", "succeeded", "failed"] as const;
+export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
-export const ROLES = ["admin", "staff", "counsel"] as const;
+/** Counties shown first; "focus" in a search means these two. */
+export const FOCUS_COUNTIES = ["Harris", "Montgomery"] as const;
+
+/** "New" = original issue date within this many days (adjustable per search). */
+export const NEW_WINDOW_DAYS_DEFAULT = 30;
+export const NEW_WINDOW_DAYS_MAX = 365;
+
+export const ROLES = ["admin", "staff"] as const;
 export type Role = (typeof ROLES)[number];
-/** Roles that may change records. `counsel` is read-only. */
-export const WRITER_ROLES: readonly Role[] = ["admin", "staff"];
 
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }
 
-/**
- * Allowed status changes. The regulator decides from review or while it waits on
- * our answer; a filing can be withdrawn while it is still open. Draft for
- * Deshorn's review (C0 plan, assumption C-A2).
- */
-export const TRANSITIONS: Readonly<Record<ApplicationStatus, readonly ApplicationStatus[]>> = {
-  draft: ["filed", "withdrawn"],
-  filed: ["under_review", "withdrawn"],
-  under_review: ["info_requested", "approved", "denied", "withdrawn"],
-  info_requested: ["under_review", "approved", "denied", "withdrawn"],
-  approved: ["renewal_due"],
-  renewal_due: ["renewed"],
-  denied: [],
-  withdrawn: [],
-  renewed: [],
-};
-
-export function canTransition(from: ApplicationStatus, to: ApplicationStatus): boolean {
-  if (!Object.hasOwn(TRANSITIONS, from)) return false;
-  return TRANSITIONS[from].includes(to);
-}
-
-export class TransitionError extends Error {
-  constructor(
-    readonly from: string,
-    readonly to: string,
-  ) {
-    super(`Status change ${from} → ${to} is not allowed`);
-    this.name = "TransitionError";
-  }
-}
-
-export function assertTransition(from: ApplicationStatus, to: ApplicationStatus): void {
-  if (!canTransition(from, to)) throw new TransitionError(from, to);
-}
-
-export const agencySchema = z.enum(AGENCIES);
-export const applicationStatusSchema = z.enum(APPLICATION_STATUSES);
-export const statusSourceSchema = z.enum(STATUS_SOURCES);
 export const roleSchema = z.enum(ROLES);
+export const leadCategorySchema = z.enum(LEAD_CATEGORIES);
 
-/** Input for one status change: where the news came from and when it was true. */
-export const statusChangeSchema = z.object({
-  applicationId: z.string().min(1),
-  to: applicationStatusSchema,
-  source: statusSourceSchema,
-  asOf: z.coerce.date(),
-  note: z.string().max(2000).optional(),
+/** One portal search. County scope: the focus counties, statewide, or one county by name. */
+export const leadSearchSchema = z.object({
+  county: z.string().trim().min(1).max(60).default("focus"),
+  windowDays: z.coerce.number().int().min(1).max(NEW_WINDOW_DAYS_MAX).default(NEW_WINDOW_DAYS_DEFAULT),
+  categories: z.array(leadCategorySchema).max(LEAD_CATEGORIES.length).optional(),
+  zip5: z
+    .string()
+    .regex(/^\d{5}$/, "Enter a 5-digit ZIP")
+    .optional(),
+  city: z.string().trim().min(1).max(100).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
 });
-export type StatusChangeInput = z.infer<typeof statusChangeSchema>;
+export type LeadSearch = z.infer<typeof leadSearchSchema>;

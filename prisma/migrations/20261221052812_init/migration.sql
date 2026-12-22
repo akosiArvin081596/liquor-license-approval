@@ -1,17 +1,14 @@
--- CreateEnum
-CREATE TYPE "Agency" AS ENUM ('TTB', 'WA_LCB', 'OR_OLCC');
+-- CreateSchema
+CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateEnum
-CREATE TYPE "ApplicationStatus" AS ENUM ('draft', 'filed', 'under_review', 'info_requested', 'approved', 'denied', 'withdrawn', 'renewal_due', 'renewed');
+CREATE TYPE "LeadCategory" AS ENUM ('distributor', 'bar', 'restaurant', 'package_store', 'other');
 
 -- CreateEnum
-CREATE TYPE "StatusSource" AS ENUM ('regulator_portal', 'email', 'call', 'counsel', 'internal');
+CREATE TYPE "ImportDataset" AS ENUM ('tabc_licenses', 'tabc_pending');
 
 -- CreateEnum
-CREATE TYPE "DeadlineKind" AS ENUM ('regulator_response', 'renewal', 'filing', 'other');
-
--- CreateEnum
-CREATE TYPE "ScanStatus" AS ENUM ('pending', 'clean', 'infected', 'failed');
+CREATE TYPE "ImportStatus" AS ENUM ('running', 'succeeded', 'failed');
 
 -- CreateTable
 CREATE TABLE "user" (
@@ -91,101 +88,92 @@ CREATE TABLE "twoFactor" (
 );
 
 -- CreateTable
-CREATE TABLE "Entity" (
+CREATE TABLE "License" (
     "id" TEXT NOT NULL,
-    "name" TEXT NOT NULL,
+    "licenseId" TEXT NOT NULL,
+    "licenseType" TEXT NOT NULL,
+    "category" "LeadCategory" NOT NULL,
+    "tier" TEXT,
+    "subordinates" TEXT,
+    "foodAndBeverage" BOOLEAN NOT NULL DEFAULT false,
+    "primaryStatus" TEXT,
+    "secondaryStatus" TEXT,
+    "licenseStatus" TEXT,
+    "originalIssueDate" DATE,
+    "currentIssuedDate" DATE,
+    "expirationDate" DATE,
+    "statusChangeDate" DATE,
+    "tradeName" TEXT,
+    "owner" TEXT,
+    "address" TEXT,
+    "address2" TEXT,
+    "city" TEXT,
+    "state" TEXT,
+    "zip" TEXT,
+    "zip5" TEXT,
+    "county" TEXT,
+    "mailAddress" TEXT,
+    "mailAddress2" TEXT,
+    "mailCity" TEXT,
+    "mailState" TEXT,
+    "mailZip" TEXT,
+    "applicationId" TEXT,
+    "applicationSubmissionDate" DATE,
+    "firstSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "removedFromSourceAt" TIMESTAMP(3),
+    "lastImportRunId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "Entity_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "License_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
-CREATE TABLE "Facility" (
-    "id" TEXT NOT NULL,
-    "entityId" TEXT NOT NULL,
-    "name" TEXT NOT NULL,
-    "state" TEXT NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "Facility_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "Application" (
-    "id" TEXT NOT NULL,
-    "entityId" TEXT NOT NULL,
-    "facilityId" TEXT,
-    "agency" "Agency" NOT NULL,
-    "permitType" TEXT NOT NULL,
-    "status" "ApplicationStatus" NOT NULL DEFAULT 'draft',
-    "filedAt" TIMESTAMP(3),
-    "decidedAt" TIMESTAMP(3),
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "Application_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "StatusEvent" (
+CREATE TABLE "PendingApplication" (
     "id" TEXT NOT NULL,
     "applicationId" TEXT NOT NULL,
-    "from" "ApplicationStatus",
-    "to" "ApplicationStatus" NOT NULL,
-    "source" "StatusSource" NOT NULL,
-    "asOf" TIMESTAMP(3) NOT NULL,
-    "note" TEXT,
-    "byId" TEXT NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "StatusEvent_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "RegulatorRequest" (
-    "id" TEXT NOT NULL,
-    "applicationId" TEXT NOT NULL,
-    "question" TEXT NOT NULL,
-    "ownerId" TEXT,
-    "dueAt" TIMESTAMP(3),
-    "answeredAt" TIMESTAMP(3),
-    "answer" TEXT,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "RegulatorRequest_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "Deadline" (
-    "id" TEXT NOT NULL,
-    "applicationId" TEXT NOT NULL,
-    "kind" "DeadlineKind" NOT NULL,
-    "dueAt" TIMESTAMP(3) NOT NULL,
-    "doneAt" TIMESTAMP(3),
-    "note" TEXT,
+    "licenseType" TEXT NOT NULL,
+    "category" "LeadCategory" NOT NULL,
+    "applicationStatus" TEXT NOT NULL,
+    "submissionDate" DATE,
+    "primaryLicenseId" TEXT,
+    "subordinateLicenseId" TEXT,
+    "tradeName" TEXT,
+    "owner" TEXT,
+    "address" TEXT,
+    "address2" TEXT,
+    "city" TEXT,
+    "state" TEXT,
+    "zip" TEXT,
+    "zip5" TEXT,
+    "county" TEXT,
+    "firstSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "removedFromSourceAt" TIMESTAMP(3),
+    "lastImportRunId" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "Deadline_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "PendingApplication_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
-CREATE TABLE "Document" (
+CREATE TABLE "ImportRun" (
     "id" TEXT NOT NULL,
-    "key" TEXT NOT NULL,
-    "name" TEXT NOT NULL,
-    "type" TEXT NOT NULL,
-    "size" INTEGER NOT NULL,
-    "applicationId" TEXT NOT NULL,
-    "requestId" TEXT,
-    "uploadedById" TEXT NOT NULL,
-    "scanStatus" "ScanStatus" NOT NULL DEFAULT 'pending',
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "dataset" "ImportDataset" NOT NULL,
+    "status" "ImportStatus" NOT NULL DEFAULT 'running',
+    "startedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "finishedAt" TIMESTAMP(3),
+    "sourceRowsUpdatedAt" TIMESTAMP(3),
+    "rowsFetched" INTEGER NOT NULL DEFAULT 0,
+    "rowsInserted" INTEGER NOT NULL DEFAULT 0,
+    "rowsUpdated" INTEGER NOT NULL DEFAULT 0,
+    "rowsUnchanged" INTEGER NOT NULL DEFAULT 0,
+    "rowsRemoved" INTEGER NOT NULL DEFAULT 0,
+    "error" TEXT,
 
-    CONSTRAINT "Document_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "ImportRun_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -223,31 +211,37 @@ CREATE INDEX "twoFactor_secret_idx" ON "twoFactor"("secret");
 CREATE INDEX "twoFactor_userId_idx" ON "twoFactor"("userId");
 
 -- CreateIndex
-CREATE INDEX "Facility_entityId_idx" ON "Facility"("entityId");
+CREATE UNIQUE INDEX "License_licenseId_key" ON "License"("licenseId");
 
 -- CreateIndex
-CREATE INDEX "Application_entityId_idx" ON "Application"("entityId");
+CREATE INDEX "License_originalIssueDate_idx" ON "License"("originalIssueDate");
 
 -- CreateIndex
-CREATE INDEX "Application_agency_status_idx" ON "Application"("agency", "status");
+CREATE INDEX "License_county_originalIssueDate_idx" ON "License"("county", "originalIssueDate");
 
 -- CreateIndex
-CREATE INDEX "StatusEvent_applicationId_createdAt_idx" ON "StatusEvent"("applicationId", "createdAt");
+CREATE INDEX "License_category_originalIssueDate_idx" ON "License"("category", "originalIssueDate");
 
 -- CreateIndex
-CREATE INDEX "RegulatorRequest_applicationId_idx" ON "RegulatorRequest"("applicationId");
+CREATE INDEX "License_zip5_idx" ON "License"("zip5");
 
 -- CreateIndex
-CREATE INDEX "Deadline_dueAt_idx" ON "Deadline"("dueAt");
+CREATE INDEX "License_city_idx" ON "License"("city");
 
 -- CreateIndex
-CREATE INDEX "Deadline_applicationId_idx" ON "Deadline"("applicationId");
+CREATE UNIQUE INDEX "PendingApplication_applicationId_key" ON "PendingApplication"("applicationId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Document_key_key" ON "Document"("key");
+CREATE INDEX "PendingApplication_county_submissionDate_idx" ON "PendingApplication"("county", "submissionDate");
 
 -- CreateIndex
-CREATE INDEX "Document_applicationId_idx" ON "Document"("applicationId");
+CREATE INDEX "PendingApplication_zip5_idx" ON "PendingApplication"("zip5");
+
+-- CreateIndex
+CREATE INDEX "PendingApplication_city_idx" ON "PendingApplication"("city");
+
+-- CreateIndex
+CREATE INDEX "ImportRun_dataset_startedAt_idx" ON "ImportRun"("dataset", "startedAt");
 
 -- CreateIndex
 CREATE INDEX "AuditLog_entityType_entityId_idx" ON "AuditLog"("entityType", "entityId");
@@ -268,37 +262,10 @@ ALTER TABLE "account" ADD CONSTRAINT "account_userId_fkey" FOREIGN KEY ("userId"
 ALTER TABLE "twoFactor" ADD CONSTRAINT "twoFactor_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Facility" ADD CONSTRAINT "Facility_entityId_fkey" FOREIGN KEY ("entityId") REFERENCES "Entity"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "License" ADD CONSTRAINT "License_lastImportRunId_fkey" FOREIGN KEY ("lastImportRunId") REFERENCES "ImportRun"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Application" ADD CONSTRAINT "Application_entityId_fkey" FOREIGN KEY ("entityId") REFERENCES "Entity"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Application" ADD CONSTRAINT "Application_facilityId_fkey" FOREIGN KEY ("facilityId") REFERENCES "Facility"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "StatusEvent" ADD CONSTRAINT "StatusEvent_applicationId_fkey" FOREIGN KEY ("applicationId") REFERENCES "Application"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "StatusEvent" ADD CONSTRAINT "StatusEvent_byId_fkey" FOREIGN KEY ("byId") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "RegulatorRequest" ADD CONSTRAINT "RegulatorRequest_applicationId_fkey" FOREIGN KEY ("applicationId") REFERENCES "Application"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "RegulatorRequest" ADD CONSTRAINT "RegulatorRequest_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "user"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Deadline" ADD CONSTRAINT "Deadline_applicationId_fkey" FOREIGN KEY ("applicationId") REFERENCES "Application"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Document" ADD CONSTRAINT "Document_applicationId_fkey" FOREIGN KEY ("applicationId") REFERENCES "Application"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Document" ADD CONSTRAINT "Document_requestId_fkey" FOREIGN KEY ("requestId") REFERENCES "RegulatorRequest"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Document" ADD CONSTRAINT "Document_uploadedById_fkey" FOREIGN KEY ("uploadedById") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PendingApplication" ADD CONSTRAINT "PendingApplication_lastImportRunId_fkey" FOREIGN KEY ("lastImportRunId") REFERENCES "ImportRun"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

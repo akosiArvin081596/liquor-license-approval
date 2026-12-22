@@ -7,7 +7,7 @@ import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: "Internal tracker for liquor license and permit approvals.",
+  description: "New Texas liquor license approvals, searchable by county, ZIP and city.",
   // Internal tool: keep it out of search engines.
   robots: { index: false, follow: false },
 };

@@ -1,4 +1,4 @@
-import { isRole, WRITER_ROLES, type Role } from "./domain.ts";
+import { isRole, type Role } from "./domain.ts";
 import { getSession } from "./session.ts";
 
 // Server-side guards. Every Server Action, Route Handler and protected page
@@ -58,9 +58,4 @@ export async function requireRole(...allowed: Role[]): Promise<AuthedUser> {
   const user = await requireUser();
   if (!allowed.includes(user.role)) throw new AuthzError(403, "forbidden", "Not allowed for this role");
   return user;
-}
-
-/** Any role that may change records (counsel is read-only). */
-export async function requireWriter(): Promise<AuthedUser> {
-  return requireRole(...WRITER_ROLES);
 }

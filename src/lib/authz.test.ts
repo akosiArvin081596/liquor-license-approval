@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getSession = vi.fn();
 vi.mock("@/lib/session", () => ({ getSession: () => getSession() }));
 
-const { AuthzError, getAuthState, requireRole, requireUser, requireWriter } = await import("@/lib/authz");
+const { AuthzError, getAuthState, requireRole, requireUser } = await import("@/lib/authz");
 
 type TestUser = { id: string; role: string | null; twoFactorEnabled: boolean | null; banned?: boolean | null };
 const session = (user: TestUser) => ({ user, session: { id: "s1", userId: user.id } });
 
 const admin = session({ id: "u-admin", role: "admin", twoFactorEnabled: true });
 const staff = session({ id: "u-staff", role: "staff", twoFactorEnabled: true });
-const counsel = session({ id: "u-counsel", role: "counsel", twoFactorEnabled: true });
+const legacyCounsel = session({ id: "u-counsel", role: "counsel", twoFactorEnabled: true });
 const staffNo2fa = session({ id: "u-new", role: "staff", twoFactorEnabled: false });
 const noRole = session({ id: "u-norole", role: null, twoFactorEnabled: true });
 const bannedStaff = session({ id: "u-banned", role: "staff", twoFactorEnabled: true, banned: true });
@@ -31,9 +31,8 @@ describe("anonymous", () => {
   it("is refused by every guard with 401", async () => {
     getSession.mockResolvedValue(null);
     await expectRefused(requireUser(), 401, "unauthenticated");
-    await expectRefused(requireWriter(), 401);
     await expectRefused(requireRole("admin"), 401);
-    await expectRefused(requireRole("staff", "counsel"), 401);
+    await expectRefused(requireRole("staff"), 401);
   });
 });
 
@@ -41,7 +40,6 @@ describe("two-factor is required", () => {
   it("a session whose user has not enrolled TOTP is refused everywhere", async () => {
     getSession.mockResolvedValue(staffNo2fa);
     await expectRefused(requireUser(), 403, "needs_2fa");
-    await expectRefused(requireWriter(), 403);
     await expectRefused(requireRole("staff"), 403);
   });
 
@@ -53,34 +51,33 @@ describe("two-factor is required", () => {
 });
 
 describe("roles", () => {
-  it("counsel is read-only: allowed as a user, refused by requireWriter", async () => {
-    getSession.mockResolvedValue(counsel);
-    await expect(requireUser()).resolves.toMatchObject({ id: "u-counsel", role: "counsel" });
-    await expectRefused(requireWriter(), 403);
-  });
-
-  it("staff can write but is refused by requireRole('admin')", async () => {
+  it("staff passes requireUser but is refused by requireRole('admin')", async () => {
     getSession.mockResolvedValue(staff);
-    await expect(requireWriter()).resolves.toMatchObject({ role: "staff" });
+    await expect(requireUser()).resolves.toMatchObject({ id: "u-staff", role: "staff" });
+    await expect(requireRole("staff")).resolves.toMatchObject({ role: "staff" });
     await expectRefused(requireRole("admin"), 403, "forbidden");
   });
 
   it("admin passes every guard", async () => {
     getSession.mockResolvedValue(admin);
     await expect(requireUser()).resolves.toMatchObject({ role: "admin" });
-    await expect(requireWriter()).resolves.toMatchObject({ role: "admin" });
     await expect(requireRole("admin")).resolves.toMatchObject({ role: "admin" });
+  });
+
+  it("a legacy counsel role is refused with no_role", async () => {
+    getSession.mockResolvedValue(legacyCounsel);
+    await expectRefused(requireUser(), 403, "no_role");
   });
 
   it("a user with no role or an unknown role is refused", async () => {
     getSession.mockResolvedValue(noRole);
-    await expectRefused(requireUser(), 403);
+    await expectRefused(requireUser(), 403, "no_role");
     getSession.mockResolvedValue(session({ id: "u-x", role: "owner", twoFactorEnabled: true }));
-    await expectRefused(requireUser(), 403);
+    await expectRefused(requireUser(), 403, "no_role");
   });
 
   it("a banned user is refused", async () => {
     getSession.mockResolvedValue(bannedStaff);
-    await expectRefused(requireUser(), 403);
+    await expectRefused(requireUser(), 403, "disabled");
   });
 });
