@@ -19,6 +19,8 @@ export const auth = betterAuth({
     // Invite-only: accounts are created by an admin (or the seed), never by sign-up.
     disableSignUp: true,
     minPasswordLength: 12,
+    // A set-password link signs the user out everywhere, including sessions started after it was issued.
+    revokeSessionsOnPasswordReset: true,
   },
   // Single-use link tokens are stored as SHA-256 hashes, so a database reader can't use one.
   verification: { storeIdentifier: "hashed" },

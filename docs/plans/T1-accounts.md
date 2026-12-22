@@ -71,7 +71,7 @@ Principal words: Arvin, "Yes to all 16" (2026-12-22), item 6: "First admin and i
   - `auth-hooks.ts` must not import `src/lib/auth.ts`, since that would be a cycle. It may use `prisma`, `APIError` and `getSessionFromCtx`.
   - D1's `advanced.ipAddress` key stays D1's. Whichever of T1 and D1 merges second merges `main` into its branch.
 
-### 4.1a Edits to `src/lib/auth.ts` outside the hooks block (all three approved by the lead, 2026-12-22)
+### 4.1a Edits to `src/lib/auth.ts` outside the hooks block (all four approved by the lead, 2026-12-22)
 1. One import line: `import { afterAuthHook, beforeAuthHook } from "../server/users/auth-hooks.ts";`.
 2. Line 3 trimmed to `import { createAuthMiddleware } from "better-auth/api";`. `APIError` and `getSessionFromCtx` moved to `auth-hooks.ts`, and leaving them in place would fail lint.
 3. **`verification: { storeIdentifier: "hashed" },`** as a new top-level key right after `emailAndPassword` and before `hooks` (Arvin's Q6). It stays clear of D1's `advanced` key at the end of the object.
@@ -80,7 +80,19 @@ Principal words: Arvin, "Yes to all 16" (2026-12-22), item 6: "First admin and i
    - Every create, find and consume goes through the same hasher (`db/internal-adapter.mjs:781-800,881-884`). The consume step also accepts the plain identifier, so rows written before the change still work.
    - **Checked:** with the key on, the full unit suite passes, including C0's 2FA tests and the real `/reset-password` endpoint against rows T1 writes. The stored identifier is neither the raw token nor `reset-password:<token>`.
 
+4. **`revokeSessionsOnPasswordReset: true`** inside the existing `emailAndPassword` block (review Low 5; approved by the lead in the fix round, 2026-12-22). `/reset-password` then deletes all of the user's sessions (`better-auth/dist/utils/password.mjs:34`), including one started after the link was issued.
+
 Nothing else outside the hooks block changes. Whichever of T1 and D1 merges second merges `main` into its branch.
+
+### 4.1b Review fix round (HIGH review NO-GO at 79c25cd, 2026-12-22)
+- **Medium 1:** the before hook refuses `/admin/create-user` with a `password` (top level or in `data`) when the call carries a request or headers. Server code with no request (the seed, tests) may still pass one.
+- **Low 2:** the before hook allows `/admin/update-user` only when `data` holds `name` alone.
+- **Low 3:**
+  - The before hook refuses a self-targeted `/admin/set-role`.
+  - The UI transactions lock the actor and target rows (`SELECT … FOR UPDATE`, in id order) and re-check that the actor is still an active, enrolled admin (`not_admin`).
+- **Low 4:** the after hook voids the user's set-password links on a successful `/admin/ban-user`. `revokeSetPasswordLinks` moved to `link-revoke.ts`, so the hooks can use it without importing `auth.ts`.
+- **Low 5:** edit 4 above.
+- **Low 6** (an API write and its audit row are not atomic): accepted. It goes to the task list.
 
 ### 4.2 `src/server/users/**` (no Next.js imports, so the seed script can use it)
 - `invites.ts`:

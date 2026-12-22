@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import type { Prisma } from "../../generated/prisma/client.ts";
 import { auth } from "../../lib/auth.ts";
+import { revokeSetPasswordLinks } from "./link-revoke.ts";
 
 // Single-use set-password links (invites, new links, the first admin). The row is the one
 // Better Auth's own reset-password flow reads: identifier "reset-password:<token>", value
@@ -33,15 +34,6 @@ function setPasswordUrl(token: string): string {
   // The token rides in the fragment, which browsers never send to a server, so it stays
   // out of access logs and Referer headers.
   return new URL(`/sign-in/set-password#token=${token}`, base).href;
-}
-
-/**
- * Voids every outstanding link for a user. Hashed identifiers can't be matched by prefix,
- * so this clears every verification row for the user, which also ends any half-finished
- * two-factor sign-in; callers sign the user out anyway.
- */
-export async function revokeSetPasswordLinks(tx: Prisma.TransactionClient, userId: string): Promise<void> {
-  await tx.verification.deleteMany({ where: { value: userId } });
 }
 
 /** Replaces the user's links with a new one and returns its URL. Never log the result. */

@@ -1,7 +1,8 @@
 import { writeAudit } from "../../lib/audit.ts";
 import { prisma, type Prisma } from "../../lib/db.ts";
 import type { Role } from "../../lib/domain.ts";
-import { issueSetPasswordLink, newId, revokeSetPasswordLinks } from "./invites.ts";
+import { issueSetPasswordLink, newId } from "./invites.ts";
+import { revokeSetPasswordLinks } from "./link-revoke.ts";
 import type { InviteInput } from "./schemas.ts";
 
 // Account management for admins. Each write and its audit row run in one transaction, so
@@ -10,9 +11,10 @@ import type { InviteInput } from "./schemas.ts";
 
 export type Actor = { id: string };
 
-export type UserActionErrorCode = "not_found" | "self" | "email_taken" | "deactivated";
+export type UserActionErrorCode = "not_admin" | "not_found" | "self" | "email_taken" | "deactivated";
 
 const MESSAGES: Record<UserActionErrorCode, string> = {
+  not_admin: "You no longer have admin access.",
   not_found: "That user no longer exists.",
   self: "You can't do that to your own account. Ask another admin.",
   email_taken: "A user with that email already exists.",
@@ -62,9 +64,29 @@ export async function listUsers(): Promise<UserRow[]> {
   }));
 }
 
+type LockedUser = { id: string; role: string | null; banned: boolean | null; twoFactorEnabled: boolean | null };
+
+/**
+ * Locks the actor's row (and the target's) until the transaction ends, then checks the actor
+ * is still an active, enrolled admin. Two admins acting on each other at once then run one
+ * after the other, so the second sees the first's change and can't remove the last admin.
+ * Rows are locked in id order, so the two never deadlock.
+ */
+async function lockUsers(tx: Prisma.TransactionClient, actor: Actor, targetId?: string) {
+  const ids = targetId ? [actor.id, targetId] : [actor.id];
+  const rows = await tx.$queryRaw<LockedUser[]>`
+    SELECT id, role, banned, "twoFactorEnabled" FROM "user"
+    WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`;
+  const me = rows.find((row) => row.id === actor.id);
+  if (!me || me.role !== "admin" || me.banned === true || me.twoFactorEnabled !== true) {
+    throw new UserActionError("not_admin");
+  }
+  return rows.find((row) => row.id === targetId);
+}
+
 async function findTarget(tx: Prisma.TransactionClient, actor: Actor, userId: string) {
   if (userId === actor.id) throw new UserActionError("self");
-  const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true, role: true, banned: true } });
+  const user = await lockUsers(tx, actor, userId);
   if (!user) throw new UserActionError("not_found");
   return user;
 }
@@ -77,6 +99,7 @@ function isUniqueViolation(error: unknown): boolean {
 export async function inviteUser(actor: Actor, input: InviteInput): Promise<{ userId: string; link: string }> {
   try {
     return await prisma.$transaction(async (tx) => {
+      await lockUsers(tx, actor);
       if (await tx.user.findUnique({ where: { email: input.email }, select: { id: true } })) {
         throw new UserActionError("email_taken");
       }

@@ -2,6 +2,7 @@ import { APIError, getSessionFromCtx, isAPIError } from "better-auth/api";
 
 import { writeAudit } from "../../lib/audit.ts";
 import { prisma } from "../../lib/db.ts";
+import { revokeSetPasswordLinks } from "./link-revoke.ts";
 
 // The logic behind the `hooks` block in src/lib/auth.ts. It must not import auth.ts
 // (a cycle); it gets everything it needs from the hook context.
@@ -36,6 +37,17 @@ function bodyOf(ctx: HookContext): Record<string, unknown> {
   return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
 }
 
+function carriesPassword(body: Record<string, unknown>): boolean {
+  const data = body.data;
+  return "password" in body || (typeof data === "object" && data !== null && "password" in data);
+}
+
+function onlyNameChanges(data: unknown): boolean {
+  if (typeof data !== "object" || data === null) return false;
+  const keys = Object.keys(data);
+  return keys.length > 0 && keys.every((key) => key === "name");
+}
+
 function forbidden(message: string): never {
   throw new APIError("FORBIDDEN", { message });
 }
@@ -59,6 +71,16 @@ export async function beforeAuthHook(ctx: HookContext): Promise<void> {
   }
   // Passwords are set only by their owner, from a set-password link (decision 2026-12-22, item 6).
   if (ctx.path === "/admin/set-user-password") forbidden("Passwords are set by their owner");
+  // create-user would hash a password the admin chose. Only server code with no request
+  // (the seed, tests) may pass one; the app's invites never do.
+  if (ctx.path === "/admin/create-user" && (ctx.request || ctx.headers) && carriesPassword(bodyOf(ctx))) {
+    forbidden("Passwords are set by their owner");
+  }
+  // update-user writes any user field (role, banned, twoFactorEnabled) with no other check;
+  // role, ban and 2FA changes have their own audited paths.
+  if (ctx.path === "/admin/update-user" && !onlyNameChanges(bodyOf(ctx).data)) {
+    forbidden("Only the name can be changed here");
+  }
 
   if (ctx.path.startsWith("/admin/")) {
     // The admin plugin checks role only; TOTP is required too. Stopping an impersonation
@@ -66,6 +88,10 @@ export async function beforeAuthHook(ctx: HookContext): Promise<void> {
     const session = await getSessionFromCtx(ctx);
     if (ctx.path !== "/admin/stop-impersonating" && session && session.user.twoFactorEnabled !== true) {
       forbidden("Two-factor enrollment required");
+    }
+    // A lone admin demoting themselves would leave no admin.
+    if (ctx.path === "/admin/set-role" && session && bodyOf(ctx).userId === session.user.id) {
+      forbidden("Ask another admin to change your role");
     }
     if (ADMIN_WRITES[ctx.path]) {
       const actorId =
@@ -103,6 +129,9 @@ export async function afterAuthHook(ctx: HookContext): Promise<void> {
   const createdId = (returned as { user?: { id?: unknown } }).user?.id;
   const targetId = ctx.path === "/admin/create-user" && typeof createdId === "string" ? createdId : pending?.targetId;
   if (!targetId) throw new APIError("INTERNAL_SERVER_ERROR", { message: "Audit target not found" });
+
+  // As the UI's deactivate does: a banned user's link must not work after a later unban.
+  if (ctx.path === "/admin/ban-user") await revokeSetPasswordLinks(prisma, targetId);
 
   await writeAudit(prisma, {
     actorId: pending?.actorId ?? null,
