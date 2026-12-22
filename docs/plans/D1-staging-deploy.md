@@ -272,6 +272,8 @@ Proposed: **`liquor-staging.alchemydev.io`** (approved 2026-12-22, "Yes to all 1
 - **`grants.sql`** also grants `USAGE, SELECT` on all sequences: a no-op today (cuid ids), so a future sequence doesn't fail at runtime.
 - **Tests:** `grants.test.sh` has 9 checks. It fails without `grants.sql` and, with the `"AuditLog"` REVOKE removed, on UPDATE and DELETE (Postgres lets `UPDATE … WHERE false` through: the row trigger never fires). `deploy.test.sh` has 7 tests and fails if the grants step is skipped or runs out of order.
 
+- **PR #4 review fix round** (review NO-GO 2026-12-22, one Medium): a pair that fails its health check is recorded in `state/failed.env` and skipped until `:staging` moves; the rollback is health-checked; `db` gets only `POSTGRES_*`; `:staging` moves tools first; only `main` publishes; the units have start timeouts. `NEXT_PUBLIC_APP_URL` is dropped from the server `.env` (§ 6 step 5): nothing reads it at runtime and compose doesn't pass it. Deferred Lows are in `docs/TASKS.md`.
+
 ### Questions for Arvin (§ 14)
 1. **L4:** two roles as above (`liquor_migrate` owns and migrates; `liquor_app` with SELECT and INSERT only on `"AuditLog"`), and `grants.sql` run by `prisma db execute` after every migrate? Recommend **yes**.
 2. **L4 test in CI:** run `grants.test.sh` in CI too (it creates and drops a made-up role on the CI Postgres service), not only locally? Recommend **yes**: it guards the grants on every PR at no extra cost.

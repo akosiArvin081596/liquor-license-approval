@@ -23,9 +23,15 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 - [ ] **Lead detail view** (Deshorn, WhatsApp 2026-12-21 22:10 ET: "click on the lead and expand"). Public fields in T3 (Phases A and B); contacts and "what they do" in Phase C (`docs/PLAN.md` § 5).
 - [ ] **Make the GHCR packages public** (D1 § 13 H9, approved 2026-12-22) after the first publish.
 - [ ] **GitHub Actions majors and Dependabot** (D1 § 14 question 3, approved as a follow-up 2026-12-22): move `ci.yml` to the current majors (checkout, setup-node, pnpm/action-setup, upload-artifact; the pinned v4/v5 lines include node20 runtimes) and add a `.github/dependabot.yml` for `github-actions`. Dependabot PRs merge only on Arvin's go-ahead.
-- [ ] **Staging `db` service env** (D1 L4 follow-up, not in the approved scope): `db` still reads the whole `.env` (`env_file`), so the Postgres container also holds both role URLs and the auth secret. It needs only the `POSTGRES_*` values; an explicit list would match the other three services.
+
+### PR #4 review Lows deferred (review: NO-GO then fix round, 2026-12-22; `chat-summaries/liquor-license-approval/2026-12-22-0800-ET-liquor-license-approval-pr4-high-review.md`)
+- [ ] **#3** `deploy/staging/liquor-staging-deploy.sh` health URL `/sign-in`: it likely runs no database query, so a wrong `liquor_app` password or a missing grant passes the health check. Probe a route that runs `SELECT 1` as `DATABASE_URL`.
+- [ ] **#5** `deploy/staging/grants.sql`: idempotent but not convergent. Start with `REVOKE ALL` on tables and sequences, then grant, inside `BEGIN; … COMMIT;`. Add `has_table_privilege` asserts for the exact `"AuditLog"` set (REFERENCES, TRIGGER) and a table created after the first run to `grants.test.sh`.
+- [ ] **#10** `deploy/staging/test/deploy.test.sh`: add the remaining failure paths: prune, the flock skip, a pull or digest failure. (A failed health check with no previous deploy, and the repeat loop, are covered in the fix round.)
+- [ ] **#11** The import timer fails daily until T2's `scripts/import-tabc.ts` is on `main`. Keep the server-step order: enable `liquor-staging-import.timer` only after T2 merges.
 
 ## Closed
+- [x] Staging `db` service env: `db` now gets only the three `POSTGRES_*` values (PR #4 review #4).
 - [x] **L4** AuditLog trigger owner (D1, § 14): migrations and `deploy/staging/grants.sql` run as `liquor_migrate`; the app and import run as `liquor_app` (SELECT and INSERT only on `"AuditLog"`). Tested in `deploy/staging/test/grants.test.sh`, in CI.
 - [x] **L7** Actions pinned to full commit SHAs in `ci.yml` and `publish-staging.yml` (D1, § 14).
 - [x] **L8** Migration drift check in CI with `prisma/drift-check.config.ts` and a `ci_shadow` database (D1, § 14).
