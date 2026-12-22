@@ -162,3 +162,14 @@ The decisions below were all given in one answer. Arvin saw twenty-one questions
     - every ImportRun read stays filtered by dataset, so a deploy rollback can still read its rows;
     - the receipt amounts are formatted on the server;
     - `down.sql` runs by hand only, on Arvin's yes.
+- **2026-12-22** · **The staging server setup plan is approved** (`docs/plans/D1-server-setup.md`, PR #15). Arvin, in the command center: "Yes to all eight", answering:
+  1. approve the plan;
+  2. install this repo's production guard first, with Touch ID per server command (a subagent does the guard work, the guard edit asks for his Touch ID, and it is proved only with a made-up payload, locally);
+  3. a dedicated A record `liquor-staging.abedubas.dev` → 76.13.22.110;
+  4. `.env` generated on the server by an agent command that prints nothing;
+  5. root steps as `vps-root`;
+  6. Arvin is the first admin and then invites Deshorn (the email and display name come from Arvin before step 11);
+  7. the import timer only after the first manual import passes;
+  8. one sitting, one Touch ID per step, pausing after steps 1, 7 and 9.
+  - Every server step still asks for his Touch ID through the guard. At any failure: stop, roll that step back, report.
+  - Alternatives rejected: the wildcard instead of the A record; `.env` typed by Arvin; `vps` with sudo.
