@@ -141,3 +141,40 @@ The decisions below were all given in one answer. Arvin saw twenty-one questions
   - C1a's plan questions Q1–Q4 and Q6 are approved; the command center relayed them to C1a. On Q5 the lead's own answer stands: the schema amendment is the first commit of C1a's PR 1, under the lead's five conditions in `docs/plans/C1a-official-facts.md`.
   - Why: the plans and the staged change were complete and sourced. These fixes are needed before any server setup step.
   - Alternatives rejected: keeping the role setup as an inline snippet in `DEPLOYMENT.md`; no memory limit on the import.
+- **2026-12-22** · **The staging host moves to `liquor-staging.abedubas.dev`.** Arvin's words, in the command center: "deploy this staging to my subdomain, you choose the subdomain then use my abedubas.dev domain". The command center chose the name.
+  - The repo files changed in PR #14 (`d6da206`).
+  - `.dev` is HSTS-preloaded, so the certificate comes before any browser check.
+  - Alternatives rejected: `liquor-staging.alchemydev.io`, which Arvin's choice of domain replaces.
+- **2026-12-22** · **The import's Node heap is pinned at 1024 MB** (`NODE_OPTIONS=--max-old-space-size=1024` on `import`, PR #14), under the approved 1536 MB limit.
+  - Why: a local run on 130K made-up rows under `--memory=1536m` died with a heap OOM using Node's default heap (about 768 MB). With the setting it passed, peaking at 1173 MB RSS with 887 MB of heap.
+  - Principal words: none. The command center assigned it as PR #12 review L1.
+  - Alternatives rejected: relying on a measurement alone; raising the container limit (that needs Arvin's yes).
+- **2026-12-22** · **"Yes to all three"** (Arvin, in the command center, 2026-12-22):
+  - the CLAUDE.md staging-host change (lines 39 and 61) is applied from the lead's staged files;
+  - C1a's second read-only check and its setup without the `.env` check, both relayed to C1a.
+- **2026-12-22** · **C1a joins on licence type plus `license_id` only. No `License.legacyClp` column for now.**
+  - Why: C1a's check (plan § 2, `b82137a`) found that `legacy_clp` matches only older licences. New licences match by type plus id. Adding the column would touch License and T2's import and rewrite about 130K rows once.
+  - The lead's call as schema owner, on C1a's recommendation.
+  - Alternatives rejected: adding `legacyClp` now.
+- **2026-12-22** · **C1a schema contract commit `1a66143`: GO** from the lead as schema owner.
+  - It adds two ImportDataset values, plus the MixedBeverageReceipt and FranchiseTaxpayer tables with License's bookkeeping columns. `down.sql` is tested up, down, up.
+  - Notes to C1a:
+    - every ImportRun read stays filtered by dataset, so a deploy rollback can still read its rows;
+    - the receipt amounts are formatted on the server;
+    - `down.sql` runs by hand only, on Arvin's yes.
+- **2026-12-22** · **The staging server setup plan is approved** (`docs/plans/D1-server-setup.md`, PR #15). Arvin, in the command center: "Yes to all eight", answering:
+  1. approve the plan;
+  2. install this repo's production guard first, with Touch ID per server command (a subagent does the guard work, the guard edit asks for his Touch ID, and it is proved only with a made-up payload, locally);
+  3. a dedicated A record `liquor-staging.abedubas.dev` → 76.13.22.110;
+  4. `.env` generated on the server by an agent command that prints nothing;
+  5. root steps as `vps-root`;
+  6. Arvin is the first admin and then invites Deshorn (the email and display name come from Arvin before step 11);
+  7. the import timer only after the first manual import passes;
+  8. one sitting, one Touch ID per step, pausing after steps 1, 7 and 9.
+  - Every server step still asks for his Touch ID through the guard. At any failure: stop, roll that step back, report.
+  - Alternatives rejected: the wildcard instead of the A record; `.env` typed by Arvin; `vps` with sudo.
+- **2026-12-22** · **The hold on the Liquor guard staging is lifted: guard-core p24 is settled.**
+  - Basis, checked by the command center:
+    - `chat-summaries/claude-guard-core/2026-12-21-2130-ET-claude-guard-core-p24-and-option-a-installed.md`: p24 is installed in `~/.claude-alchemy/hooks/guard-core/`, with 7 of 7 proofs passing.
+    - The later "risky-only" work (guard-core PRs 25–31, the 2026-12-22-0327-ET summary) is unmerged and uninstalled. Left at its default, it changes no answers, so it doesn't block this.
+  - The earlier hold decision ("Do what is best") is met. The guard is installed under "Yes to all eight", item 2.
