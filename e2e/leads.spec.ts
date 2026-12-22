@@ -6,7 +6,7 @@ import { auth } from "../src/lib/auth.ts";
 import { prisma } from "../src/lib/db.ts";
 import { TEXAS_TIME_ZONE } from "../src/server/leads/window.ts";
 import { secretFromTotpUri, totp } from "../test/totp.ts";
-import { createLeadFixtures, removeLeadFixtures, type LeadFixtures } from "./fixtures/leads.ts";
+import { createLeadFixtures, FIXTURE_STREET, removeLeadFixtures, type LeadFixtures } from "./fixtures/leads.ts";
 
 // Needs DATABASE_URL pointing at a migrated test database. The admin and every lead are made up.
 // The database is shared with other specs and seeds, so assertions only look at this run's rows.
@@ -200,4 +200,92 @@ test("at 390 px the lists are cards", async ({ browser }) => {
 test("a signed-out visit to a search goes to sign-in and keeps the target", async ({ page }) => {
   await page.goto("/search?zip5=77002");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsearch%3Fzip5%3D77002$/);
+});
+
+test("a row opens its licence detail view, with the Phase A sections and no contact data", async ({ browser }) => {
+  const { context, page } = await signedInPage(browser);
+  const dist = fx.licenses.distHarris;
+  const listUrl = `/search?categories=distributor&name=${encodeURIComponent(fx.token)}`;
+  await page.goto(listUrl);
+  await page.getByRole("link", { name: dist.tradeName }).click();
+  await expect(page).toHaveURL(new RegExp(`/search/license/${dist.id}\\?back=`));
+  await expect(page).toHaveTitle(/^License/);
+  await expect(page.getByRole("heading", { level: 1, name: dist.tradeName })).toBeVisible();
+  for (const section of ["Who", "What they hold", "When", "Where", "Source"]) {
+    await expect(page.getByRole("heading", { level: 2, name: section, exact: true })).toBeVisible();
+  }
+  await expect(page.getByText(dist.owner)).toBeVisible();
+  await expect(page.getByText("General Distributor's License")).toBeVisible();
+  await expect(page.getByText(/^New · first issued/)).toBeVisible();
+  await expect(page.getByTestId("record-number")).toHaveText(dist.key!);
+
+  const map = page.getByRole("link", { name: "Open the premises address in Google Maps" });
+  await expect(map).toHaveAttribute(
+    "href",
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${FIXTURE_STREET}, Houston, TX 77002-0000`)}`,
+  );
+  await expect(map).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(page.getByRole("link", { name: "Search this number on TABC's Public Inquiry" })).toHaveAttribute(
+    "href",
+    "https://apps.tabc.texas.gov/publicinquiry/",
+  );
+  await expect(page.getByRole("link", { name: /TABC License Information on the Texas Open Data Portal/ })).toHaveAttribute(
+    "href",
+    "https://data.texas.gov/dataset/TABC-License-Information/7hf9-qc9f",
+  );
+  // Phase A shows no phone, email, contacts or business profile, not even as a placeholder.
+  await expect(page.getByText(/phone|e-?mail|contacts|what they do/i)).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Back to results" }).click();
+  await expect(page).toHaveURL(new RegExp(`${listUrl.replace(/[?]/g, "\\?")}$`));
+  await context.close();
+});
+
+test("a pending row opens its application detail view", async ({ browser }) => {
+  const { context, page } = await signedInPage(browser);
+  const app = fx.pending.pendingDist;
+  await page.goto("/pending");
+  await page.getByRole("link", { name: app.tradeName }).click();
+  await expect(page).toHaveURL(new RegExp(`/search/application/${app.id}\\?back=%2Fpending$`));
+  await expect(page.getByRole("heading", { level: 1, name: app.tradeName })).toBeVisible();
+  await expect(page.getByText("In Review").first()).toBeVisible();
+  await expect(page.getByTestId("record-number")).toHaveText(app.key!);
+  await expect(page.getByRole("link", { name: /Pending Original New Primary and Subordinate License Applications/ })).toHaveAttribute(
+    "href",
+    "https://data.texas.gov/dataset/Pending-Original-New-Primary-and-Subordinate-Licen/mxm5-tdpj",
+  );
+  await page.getByRole("link", { name: "Back to results" }).click();
+  await expect(page).toHaveURL(/\/pending$/);
+  await context.close();
+});
+
+test("at 390 px a tap anywhere on a card opens the record", async ({ browser }) => {
+  const { context, page } = await signedInPage(browser, 390);
+  const bar = fx.licenses.barMontgomery;
+  await page.goto("/");
+  // The card itself, not the name: its link covers the whole card.
+  await page.getByTestId("lead-card").filter({ hasText: bar.tradeName }).click({ position: { x: 24, y: 100 } });
+  await expect(page).toHaveURL(new RegExp(`/search/license/${bar.id}`));
+  await expect(page.getByRole("heading", { level: 1, name: bar.tradeName })).toBeVisible();
+  await context.close();
+});
+
+test("removed and unknown records are not found, and an off-site back link is ignored", async ({ browser }) => {
+  const { context, page } = await signedInPage(browser);
+  for (const path of [
+    `/search/license/${fx.licenses.removed.id}`,
+    `/search/application/${fx.pending.pendingRemoved.id}`,
+    "/search/license/no-such-record",
+  ]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+  }
+  await page.goto(`/search/license/${fx.licenses.distHarris.id}?back=${encodeURIComponent("https://example.com/search")}`);
+  await expect(page.getByRole("link", { name: "Back to results" })).toHaveAttribute("href", "/search");
+  await context.close();
+});
+
+test("a signed-out visit to a detail view goes to sign-in", async ({ page }) => {
+  await page.goto(`/search/license/${fx.licenses.distHarris.id}`);
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fsearch%2Flicense%2F/);
 });
