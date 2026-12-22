@@ -178,3 +178,13 @@ The decisions below were all given in one answer. Arvin saw twenty-one questions
     - `chat-summaries/claude-guard-core/2026-12-21-2130-ET-claude-guard-core-p24-and-option-a-installed.md`: p24 is installed in `~/.claude-alchemy/hooks/guard-core/`, with 7 of 7 proofs passing.
     - The later "risky-only" work (guard-core PRs 25–31, the 2026-12-22-0327-ET summary) is unmerged and uninstalled. Left at its default, it changes no answers, so it doesn't block this.
   - The earlier hold decision ("Do what is best") is met. The guard is installed under "Yes to all eight", item 2.
+- **2026-12-22** · **Guard install choices.** Arvin, in the command center: "Yes to 1–5", answering:
+  1. The lead writes `.claude/guard-config.json` with one `cp` (one Touch ID); the subagent writes `.claude/settings.local.json` (one Touch ID).
+     - This is a named exception to "guard work goes to a subagent", for that one file only.
+     - Why: the guard-core makes that file lead-only by design; proof p16 refused a subagent's write.
+  2. Server commands ask for Touch ID in the full-command window, `/opt/oqg/bin/oqg-approve`.
+     - Why: the short sheet refuses commands over 180 characters (`gc_common.py:57`).
+  3. The shared Touch ID helper, `/opt/oqg/bin/oqg-touchid`. No helper is built for this repo alone, the same as LogisX.
+  4. No Keychain allow-list for `hostinger-api-key` for now. The lead asks again before server step 2.
+  5. Install now.
+  - Alternatives rejected: a repo-only helper (it needs swiftc plus sudo); the short sheet.

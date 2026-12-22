@@ -65,7 +65,18 @@ T1 accounts (PR #6):
 
 ### PR #1 review Lows (review: GO, 2026-12-22; `chat-summaries/liquor-license-approval/2026-12-22-0209-ET-liquor-license-approval-pr1-high-review.md`)
 - [ ] **L5** `prisma/schema.prisma:234`: the comment names the first migration; the trigger is in the second.
-- [ ] **Guard set for this repo** (decisions 2026-12-22): held until guard-core p24 is settled (Arvin, "Do what is best"). It needs its own Touch ID helper. The command center briefs a fresh helper then (Read tool only, on the named reference files). Needed before the first D1 server write, not before C0 or wave 1.
+- [x] **Guard set for this repo:** installed 2026-12-22 (decisions "Yes to 1–5"), untracked, in the project root's `.claude/`.
+  - What it covers:
+    - production guard: Touch ID per call to `76.13.22.110`, `srv1292086.hstgr.cloud`, `vps` and `vps-root`; refused for subagents;
+    - secrets guard;
+    - git guard;
+    - guard-edit check.
+  - It uses the shared Touch ID helper and the full-command window. No helper was built for this repo alone (Arvin's answer).
+  - Proved with 19 made-up payloads against the staged copy. The installed checksums match the staged files.
+- [ ] **Guard follow-ups:**
+  - Keychain allow-list for `hostinger-api-key`: ask Arvin before server step 2.
+  - Local runs of repo scripts that contain the text "vps" may ask once the guard is live (not checked).
+  - `liquor-staging.abedubas.dev` is not in the guard's host list; curl to it asks anyway.
 - [ ] **Update Deshorn on WhatsApp** (Arvin's commitment, Dec 21 meeting; Deshorn asked again 2026-12-21 22:10 ET). The command center drafted the text; the send is Arvin's. Later updates: when the staging link is ready, and when the Phase C options and costs are ready.
 - [ ] **GitHub Actions majors and Dependabot** (D1 § 14 question 3, approved as a follow-up 2026-12-22): move `ci.yml` to the current majors (checkout, setup-node, pnpm/action-setup, upload-artifact; the pinned v4/v5 lines include node20 runtimes) and add a `.github/dependabot.yml` for `github-actions`. Dependabot PRs merge only on Arvin's go-ahead.
 
