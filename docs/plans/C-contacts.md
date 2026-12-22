@@ -1,6 +1,6 @@
 # Phase C · contacts and the "who they are, what they do" view · plan file (HIGH)
 
-- Status: **approved 2026-12-22** (Arvin, "Yes to all phase C": § 9 Q1–Q5, as recommended; `docs/decisions.md`). C-R is running in its own read-only session; C1 is assigned after C0 merges. Written on 2026-12-22 by the Liquor License lead, on Arvin's "Yes" to "Lead writes the Phase C plan now? Recommendation: yes, plan only." (`docs/decisions.md`).
+- Status: **approved 2026-12-22** (Arvin, "Yes to all phase C": § 9 Q1–Q5, as recommended; `docs/decisions.md`). C-R is done (2026-12-22). C0 merged on 2026-12-22, so the command center assigns C1 next. Updated the same day with the C-R results, the C1b officer lookup and `naix-2893` (Arvin, "Yes to both"), Apollo kept as an option only (Arvin, "Keep it as option"), and the Data Axle quote request (Arvin, "Done"). Written on 2026-12-22 by the Liquor License lead, on Arvin's "Yes" to "Lead writes the Phase C plan now? Recommendation: yes, plan only." (`docs/decisions.md`).
 - Tier: **HIGH**. It covers personal data (owner names, emails and phones), outside paid systems, money (provider spend) and legal exposure (TCPA, DNC, CAN-SPAM).
 - Settled before this plan (`docs/decisions.md`, 2026-12-22, Arvin "Yes to all 16", items 14–16):
   - no reuse of DOX's Apollo key;
@@ -27,21 +27,35 @@ The app still never contacts anyone.
 - **Texas Comptroller, public domain, on data.texas.gov** (checked 2026-12-22):
   - `9cir-efmm` "Active Franchise Taxpayers": taxpayer name and address, organisational type, SOS file number, SOS charter and status dates, and NAICS. It has no officer, agent or phone fields. Rows were updated around 2026-12-19.
   - `naix-2893` "Mixed Beverage Gross Receipts": location name and address, `tabc_permit_number`, and monthly liquor, wine, beer and cover-charge receipts. Rows were updated around 2026-12-19.
-  - This is free, official "who they are / what they do" context that joins to TABC by permit number. Its licence ("Public Domain") was shown for `9cir-efmm`; for `naix-2893` it is not checked.
-- **Texas Comptroller account status search** (https://comptroller.texas.gov/taxes/franchise/account-status/search, no date shown) says "API access to this data is available". The page names no officer or director search, so an official officer list is **not checked** and not assumed.
+  - This is free, official "who they are / what they do" context that joins to TABC by permit number. `9cir-efmm` is "Public Domain". `naix-2893` has **no licence stated** in its portal metadata (`license: null`, `provenance: official`). Arvin approved using it, labelled "Source: Texas Comptroller" (decision 2026-12-22). Its default view carries a saved filter (city = Houston), but the SODA endpoint is statewide (3,906,603 rows; C-R report).
+- **Texas Comptroller franchise-tax API: an official officer lookup** ([Public API docs](https://api-doc.comptroller.texas.gov/public-data/), "CPA API Documentation" v1.0.0, no date shown; C-R report 2026-12-22).
+  - `GET https://api.comptroller.texas.gov/public-data/v1/public/franchise-tax/{id}` returns the account by taxpayer number, with:
+    - name, DBA and mailing address;
+    - SOS status and file number;
+    - `registeredAgentName` and the registered office address;
+    - `officerInfo[]`: name, title, active year, address, source (e.g. "SOS").
+  - It has no phone or email.
+  - It needs an `x-api-key` from a free developer profile at `data-secure.comptroller.texas.gov`. **Arvin creates that account himself.**
+  - Price and terms of use: not stated in the docs (**not checked**).
+  - Approved for C1 (decision 2026-12-22, "Yes to both").
+  - The Texas SOS search costs $1.00 a search and has no API. It is not used.
 
 ### Volume (it sets the cost)
 - Texas: **518** new licences statewide in 30 days (69 Harris, 9 Montgomery). Source: `docs/PLAN.md` § 2, SODA aggregate, 2026-12-21.
-- New York: **2,440** licences with `originalissuedate` on or after 2026-11-22. This is a SODA count on 2026-12-22 across all types, not yet filtered to the types Deshorn wants.
+- New York: **2,440** licences with `originalissuedate` from 2026-11-22 to 2026-12-21, across all types. By type (C-R report, SODA grouped by description, 2026-12-22):
+  - **1,130** are Deshorn's core types: restaurants 685, bars, taverns and clubs 325, liquor and wine stores 85, wholesalers and importers 35.
+  - **1,510** with grocery and drug stores (380) added.
+  - The rest are temporary permits (501), additional bars at existing premises (216), other on-premises, manufacturers, and direct shippers.
+  - **Open with Deshorn:** count grocery and drug stores, or not.
 - Florida and New Jersey: not checked (Phase B).
 - On demand means cost follows **the leads Deshorn opens and asks to reveal**, not the licence count. That rate is unknown until he uses it.
 
 ### Providers: terms and prices (official pages, dated)
 | Provider | Returns | Terms that matter | Price | Source and date |
 |---|---|---|---|---|
-| **Apollo** | Person email; mobile phone (reveal); company data | Licence "solely for your internal business purposes" (§2(a)). No reselling, distributing or disclosing to "any third party" (§3(d)(2)). No providing API access to third parties (§3(g)(2)(a)). Business contact info is not to be distributed without written authorization (§3(e)) | People enrichment 1–9 credits per person, charged only when data is found; **+8 credits if a mobile phone is returned**; phone waterfall "typically 8–25 credits". The price per credit is not public. Whether API access needs a Custom plan: the API pricing page doesn't say; the pricing page did (00:46 research report) | [Terms](https://www.apollo.io/terms), last updated 2026-08-10 · [API pricing](https://docs.apollo.io/docs/api-pricing), updated 2026-11-17 |
-| **Hunter** | Email by domain or by name + domain; verification | No clause on showing data to third parties (**not stated**). No building "a similar or competitive service". The user is an "independent Controller" of personal data | Free 50 credits; Starter $49/mo (2,000 credits); Growth $149/mo (10,000); 1 credit per email found, none when nothing is found | [Terms](https://hunter.io/terms-of-service), last updated 2024-05-23 · [pricing](https://hunter.io/pricing), checked 2026-12-22 (research report) |
-| **Data Axle** | Business listing with business phone; owner and executive add-ons | **Not checked**: official pages returned 403 twice (2026-12-22) | **Not checked** (search summaries put it at about $50–$75 per 1,000 records) | data-axle.com, blocked |
+| **Apollo** (an option only; not in the first C2 build) | Person email; mobile phone (reveal); company data | §1(b): Authorized Users include "your employees or service providers". §2(a)(i): "solely for your internal business purposes". §3(d)(iii): no access "on behalf of any person or entity other than you". §3(e)(i): no distributing business contact info without Apollo's written OK. §3(g)(ii)(1): no providing API access to third parties. A client's own Custom-plan key in a "Private" integration built by its contractor is plausible, but **not confirmed** | **API access only on Custom plans** (pricing FAQ). People enrichment 1–9 credits, **+8 if a mobile is returned**. The price per credit is **not published** | [Terms](https://www.apollo.io/terms), last updated 2026-08-10 (first ~40k characters read verbatim) · [API pricing](https://docs.apollo.io/docs/api-pricing), updated 2026-11-17 · [pricing](https://www.apollo.io/pricing) · [create API key](https://docs.apollo.io/docs/create-api-key), updated 2026-11-06 |
+| **Hunter** (C2 email, client's account) | Email by name + domain, or by domain; verification | No separate API or data terms. §4: API use "through a third-party product" must comply. §11: the user is an "independent Controller". The DPA says data is "for its own purpose and use". Nothing allows or forbids showing results to a client; under option A the client is the account holder. A **451 "claimed_email"** response must not be processed | Free $0 (50 credits); **Starter $49/mo, or $34/mo billed yearly** (2,000); Growth $149/mo or $104/mo yearly (10,000); Scale $299/mo or $209/mo (25,000). 1 credit per email found, none when not found; repeats count once per period; no rollover. **From 2027-01-12**, a filtered Domain Search costs 1 credit per email returned, so use Email Finder | [Terms](https://hunter.io/terms-of-service), last updated 2024-05-23 · [pricing](https://hunter.io/pricing), checked 2026-12-22 · [API docs](https://hunter.io/api-documentation) · [privacy](https://hunter.io/privacy-policy), last updated 2026-04-13 |
+| **Data Axle** (C2 phones, once quoted; client's account) | Business listing with main phone; owner and executive add-ons | Its own "Licensed Data Agreement" (the EULA linked from Data Axle's AWS Marketplace listings, no date shown): "solely for Licensee's internal business purposes", "non-transferable, non-sublicenseable"; contractors are covered as Representatives. **Prohibited:** use in a service offered to third parties; "Caching or otherwise downloading or storing Data Axle Data"; resale; display on public or external sites. Users are responsible for TCPA, CAN-SPAM and DNC | **Not checked** (official site 403 on 11 URLs). Two secondary sources: $50 (standard) / $75 (enhanced) per 1,000 records at 3,001–100,000 a month. **Arvin has sent the quote request** asking for display and storage rights (decision 2026-12-22) | [AWS listing, Business Data](https://aws.amazon.com/marketplace/pp/prodview-shl7ccdi3nly4) and its EULA PDFs (read 2026-12-22) |
 | **Google Places** | Business phone, website | Ruled out: no caching beyond `place_id`, and not for "a listings or directory service" | — | [Maps ToS](https://cloud.google.com/maps-platform/terms); Service Terms modified 2026-12-16 (research report) |
 
 ### DOX's own experience (read-only, `../fis-lead-gen`; research report Q2)
@@ -83,15 +97,17 @@ The app still never contacts anyone.
 ## 5. Slices (each its own go; the command center assigns who builds)
 | Slice | Tier | What | Done when |
 |---|---|---|---|
-| **C-R · research** (read-only session) | LOW | Vendor terms and prices in writing: Data Axle licence and quote; whether Apollo allows a client's key in a contractor's app; Hunter display terms; NY volume by type; FL and NJ volume after Phase B. **Any request to a vendor is a send: Arvin's** | A dated report with sources; every price "checked" or "not checked" |
-| **C1 · official business facts** | NORMAL | Import the Comptroller's `9cir-efmm` (entity type, SOS file number, charter date, NAICS) and `naix-2893` (latest monthly receipts as a size signal) and join them to TABC by taxpayer number or permit number. Show them in the lead detail view with source and "as of". Texas only | The detail view shows entity facts for matched leads, and unmatched ones say "no public record found". Tests use made-up rows only |
-| **C2 · on-demand business contact** | HIGH | A "Find contact" button on the detail view: a business phone, then a business email (Hunter, where the business has a domain), on the provider picked in § 4. Server-side only. Each reveal writes an audit-log row (who, lead, provider, fields returned, units spent). A **monthly cap** is enforced in the database before any call. Behind a flag, off by default | With the flag on in staging: a reveal works, the cap blocks at the limit, and the audit row exists. A test fails on the old code (no route) and passes. One review GO |
+| **C-R · research** (read-only session) | LOW | **Done 2026-12-22** (`chat-summaries/liquor-license-approval/2026-12-22-0206-ET-liquor-license-approval-c-r-vendor-research.md`). Covered the vendor terms and prices, NY volume by type, and the Texas officer lookup | Done |
+| **C1a · official business facts** | NORMAL | Import the Comptroller's `9cir-efmm` (entity type, SOS file number, charter date, NAICS; Public Domain) and `naix-2893` (latest monthly receipts as a size signal; licence not stated, labelled "Source: Texas Comptroller"). Join them to TABC by taxpayer number or permit number. Show them in the lead detail view with source and "as of". Texas only | The detail view shows entity facts for matched leads, and unmatched ones say "no public record found". Tests use made-up rows only |
+| **C1b · officers and registered agent** | **HIGH** (officer names are personal data) | On demand, per lead: call the Comptroller franchise-tax API by taxpayer number and show the registered agent and the officers and directors (name, title, source, as of). The key is a server secret. **Arvin's step when C1b starts:** create the free developer profile at `data-secure.comptroller.texas.gov` and store the key. Each lookup is audit-logged. Behind a flag, off by default | A test fails on the old code and passes; the flag-off path is tested; the API is stubbed in CI; one review GO |
+| **C2 · on-demand business contact** | HIGH | A "Find contact" button on the detail view: a business email from **Hunter** (Email Finder, name + domain; honour 451 "claimed_email"), then a business phone from **Data Axle** once quoted. Both run on the **client's own accounts** (option A). **Apollo is not in the first C2 build:** it stays an option only after Apollo confirms in writing that the client's own key may run in this app, and gives a price. Server-side only. Each reveal writes an audit-log row (who, lead, provider, fields returned, units spent). A **$50 monthly cap** is enforced on the server before any call. Behind a flag, off by default | With the flag on in staging: a reveal works, the cap blocks at the limit, and the audit row exists. A test fails on the old code (no route) and passes. One review GO |
 | **C3 · named owner contacts and cell phones** | HIGH | Person-level match (name + company) for a point of contact; mobile phones only for leads in states the client has cleared. **Gated: written confirmation from the client on DNC scrubbing and consent first** | As C2, plus a per-state switch and the gate recorded in `docs/decisions.md` |
 
 New Phase C screens follow the Phase B order: Texas first, then New York.
 
 ### Data and privacy rules for C2 and C3
 - Revealed contacts are stored per lead, with source, date and the user who asked. They are cached for 90 days (as DOX does), then must be re-revealed.
+- **Data Axle exception (C2 design note):** Data Axle's standard licence forbids "Caching or otherwise downloading or storing Data Axle Data". Unless the quote grants storage in writing, C2 shows Data Axle results **live, without storing them**. Only the audit row is kept (provider, fields returned, units; no values). This overrides the 90-day cache for Data Axle. Hunter results follow the 90-day rule.
 - Owner cells and personal emails are marked "personal" and shown only to admin and staff. They are never put in exports unless Arvin approves.
 - A delete-on-request path (admin removes a person's contact data and logs it).
 - No contact data in logs, PRs, test fixtures or reports.
@@ -99,17 +115,22 @@ New Phase C screens follow the Phase B order: Texas first, then New York.
 - **Spend is counted on the server.** The browser only shows the remaining cap.
 
 ## 6. Cost (estimates; Arvin sets the cap)
-| Item | Unit cost | At 100 reveals a month | At 500 reveals a month |
-|---|---|---|---|
-| Hunter email (Starter $49/mo, 2,000 credits) | 1 credit per email found | Within Starter: **$49/mo** | Within Starter: **$49/mo** |
-| Apollo person + mobile | 1 + 8 credits; credit price not public | Not checked | Not checked |
-| Data Axle business phone | About $0.05–$0.08 per record (search summaries only; **not checked**) | About $5–$8 (not checked) | About $25–$40 (not checked) |
-| Comptroller data (C1) | Free (public domain) | $0 | $0 |
+Source: the C-R report, 2026-12-22.
 
-**Recommended starting cap: $50 a month across all providers**, enforced in the app. It is raised only on Arvin's word.
+| Item | Unit cost | At 100 reveals a month | At 500 reveals a month | Status |
+|---|---|---|---|---|
+| Hunter email (client's Starter plan, 2,000 credits) | 1 credit per email found; none when not found | $49/mo ($34/mo billed yearly) | $49/mo ($34/mo billed yearly) | **Checked** 2026-12-22 |
+| Apollo person + mobile (option only) | 1–9 credits + 8 for a mobile; API on Custom plans only; credit price not published | Quote needed | Quote needed | **Not checked** (no public price) |
+| Data Axle business phone | About $0.05 (standard) to $0.075 (enhanced) per record; 3,001+ records/month tier | About $5–$7.50, if sold below 3,001/month | About $25–$37.50, same caveat | **Not checked** (two secondary sources; official site 403; quote requested) |
+| Comptroller datasets (C1a: `9cir-efmm`, `naix-2893`) | Free | $0 | $0 | **Checked** (free SODA); `naix-2893` licence not stated |
+| Comptroller franchise-tax API (C1b: officers, registered agent) | Free key; no price stated | $0 (not checked) | $0 (not checked) | Price and terms **not checked** |
+| Texas SOS entity search (manual; not used) | $1.00 per search | $100 if used per lead | $500 | **Checked** |
+
+**Cap: $50 a month across all providers** (approved 2026-12-22), enforced on the server. It is raised only on Arvin's word.
 
 ## 7. Verification
-- **C1:** unit tests on the join (made-up rows); a browser check of the detail view at two widths.
+- **C1a:** unit tests on the join (made-up rows); a browser check of the detail view at two widths.
+- **C1b:** a test that fails on the old code; the API is stubbed (made-up officers); a test of the flag-off path and of the audit row per lookup.
 - **C2 and C3:** a test that fails on the old code; tests for the cap (blocks at the limit, resets monthly), the audit row and the flag-off path. The provider is stubbed in tests (no real calls in CI).
 - **Staging pilot:** 25 reveals on real leads, with only counts (matched or not) in the report.
 - **Before the flag goes on:** a read-only "what would change" report (expected spend at the cap, fields shown) for Arvin.
@@ -129,10 +150,20 @@ New Phase C screens follow the Phase B order: Texas first, then New York.
 4. Ask Deshorn in the next update: (a) is the product sold to bars and stores for resale? (b) will his team scrub DNC and keep consent records, in writing, before owner cells (C3)? **Recommendation: yes, both in one message; the send is yours.**
 5. Can the command center assign C-R (read-only research) now? **Recommendation: yes.** It makes no vendor contact.
 
-## 10. Not checked
-- Data Axle terms and pricing (403).
-- Whether Apollo API needs a Custom plan today, its credit price, and whether a client's key may run in a contractor's app.
-- Hunter's separate API or data terms, if any.
-- The licence on `naix-2893`; an official Texas officer or director search.
-- NY volume by licence type; FL and NJ volume.
-- The client's resale status and its DNC practice.
+## 10. Not checked (updated from the C-R report, 2026-12-22)
+- **Data Axle:**
+  - its own website terms and prices (HTTP 403 on 11 URLs);
+  - volume minimums below 3,001 a month;
+  - which AWS EULA PDF belongs to which listing.
+  - Its price and display or storage rights wait for the quote Arvin requested.
+- **Apollo:**
+  - the price per credit (not published);
+  - the terms past the first ~40k characters;
+  - whether a client's own key may run in this app (needs Apollo in writing).
+- **Hunter:** which plans include the API; the rest of the API docs and the DPA.
+- **Texas Comptroller:**
+  - the API's terms and price;
+  - the data.texas.gov portal-wide licence;
+  - the SOS bulk-file record layout.
+- **Volumes:** Florida and New Jersey (Phase B). Whether Deshorn wants NY grocery and drug stores counted (1,130 or 1,510 a month).
+- **The client:** its resale status and its DNC practice.
