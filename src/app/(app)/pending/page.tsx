@@ -40,7 +40,7 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
           <SourceLine asOf={asOf} />
           <Results
             title="Pending applications"
-            summary="Distributors first, then newest submission first. Pending applications have no licence number yet."
+            summary="Distributors first, then newest submission first. Pending applications have no license number yet."
             result={await listPending(parsed.search)}
             path="/pending"
             search={{ ...parsed.search, windowDays: undefined }}

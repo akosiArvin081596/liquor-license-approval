@@ -37,14 +37,14 @@ export default async function NewApprovalsPage({ searchParams }: { searchParams:
     <>
       <PageHeader
         title="New approvals"
-        description={`Licences TABC first issued from ${formatCalendarDate(window.start)} to ${formatCalendarDate(window.end)} (the last ${search.windowDays} days, Texas time). Renewals are not included.`}
+        description={`Licenses TABC first issued from ${formatCalendarDate(window.start)} to ${formatCalendarDate(window.end)} (the last ${search.windowDays} days, Texas time). Renewals are not included.`}
       />
       <CountySwitch statewide={statewide} />
       {asOf ? (
         <div className="space-y-4">
           <SourceLine asOf={asOf} />
           <Results
-            title="New licences"
+            title="New licenses"
             summary={`${statewide ? "Statewide; distributors first, then Harris and Montgomery" : "Harris and Montgomery; distributors first"}, then newest first.`}
             result={await listLicenses(search, now)}
             path="/"

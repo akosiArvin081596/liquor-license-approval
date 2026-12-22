@@ -30,7 +30,11 @@ const CATEGORY_BADGE: Record<LeadCategory, BadgeProps["variant"]> = {
 };
 
 function CategoryBadge({ category }: { category: LeadCategory }) {
-  return <Badge variant={CATEGORY_BADGE[category]}>{LEAD_CATEGORY_LABELS[category]}</Badge>;
+  return (
+    <Badge variant={CATEGORY_BADGE[category]} className="whitespace-nowrap">
+      {LEAD_CATEGORY_LABELS[category]}
+    </Badge>
+  );
 }
 
 function LicenseType({ code }: { code: string }) {
@@ -98,7 +102,7 @@ export function LeadTable({
             <TableRow>
               <TableHead>Trade name and owner</TableHead>
               <TableHead>Category</TableHead>
-              <TableHead>Licence type</TableHead>
+              <TableHead>License type</TableHead>
               <TableHead>City</TableHead>
               <TableHead>ZIP</TableHead>
               <TableHead>County</TableHead>
@@ -130,7 +134,7 @@ export function LeadTable({
                   <TableCell className="whitespace-nowrap">{formatCalendarDate(row.date)}</TableCell>
                   {showStatus ? (
                     <TableCell>
-                      <Badge variant="secondary">{row.status}</Badge>
+                      <Badge variant="secondary" className="whitespace-nowrap">{row.status}</Badge>
                     </TableCell>
                   ) : null}
                 </TableRow>
@@ -159,7 +163,7 @@ export function LeadTable({
                 <div className="flex flex-wrap items-center gap-2">
                   <CategoryBadge category={row.category} />
                   <span className="font-mono text-xs font-semibold">{row.licenseType}</span>
-                  {showStatus && row.status ? <Badge variant="secondary">{row.status}</Badge> : null}
+                  {showStatus && row.status ? <Badge variant="secondary" className="whitespace-nowrap">{row.status}</Badge> : null}
                 </div>
                 <p className="text-sm text-muted-foreground">
                   {[row.city, row.zip5, row.county ? `${row.county} County` : null].filter(Boolean).join(" · ")}
