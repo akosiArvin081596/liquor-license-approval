@@ -173,3 +173,8 @@ The decisions below were all given in one answer. Arvin saw twenty-one questions
   8. one sitting, one Touch ID per step, pausing after steps 1, 7 and 9.
   - Every server step still asks for his Touch ID through the guard. At any failure: stop, roll that step back, report.
   - Alternatives rejected: the wildcard instead of the A record; `.env` typed by Arvin; `vps` with sudo.
+- **2026-12-22** · **The hold on the Liquor guard staging is lifted: guard-core p24 is settled.**
+  - Basis, checked by the command center:
+    - `chat-summaries/claude-guard-core/2026-12-21-2130-ET-claude-guard-core-p24-and-option-a-installed.md`: p24 is installed in `~/.claude-alchemy/hooks/guard-core/`, with 7 of 7 proofs passing.
+    - The later "risky-only" work (guard-core PRs 25–31, the 2026-12-22-0327-ET summary) is unmerged and uninstalled. Left at its default, it changes no answers, so it doesn't block this.
+  - The earlier hold decision ("Do what is best") is met. The guard is installed under "Yes to all eight", item 2.
