@@ -3,11 +3,11 @@ import Link from "next/link";
 
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { licenseTypeLabel } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 import { LEAD_CATEGORY_LABELS, type LeadCategory } from "@/lib/domain";
 
 import { formatCalendarDate } from "./format";
-import { licenseTypeLabel } from "./license-type-labels";
 
 /** One list row, the same shape for licences and pending applications. */
 export type LeadRow = {
