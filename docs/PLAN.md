@@ -1,17 +1,22 @@
-# Liquor License Approval · plan (re-scoped: Texas liquor-license lead tool)
+# Liquor License Approval · plan (phased: Texas on staging first, then more states, then contacts)
 
-Status: **re-planned 2026-12-21 after Arvin's scope correction; waiting on Arvin's approval** (questions in section 8).
-- The earlier plan (an internal tracker for TTB, WA LCB and OLCC filings) is superseded and stays in git history (`docs/PLAN.md` at b72fa8a).
-- The C0 contract work is on `feat/c0-contract` (draft PR #1), held: no push and no merge until this plan is approved.
-- Written 2026-12-21 by the project lead session. This document is Tier LOW (research and planning). The product's auth and roles stay **HIGH**; the import and search slices are **NORMAL**.
+Status: **phased re-plan 2026-12-22, waiting on Arvin's approval** (questions in section 9).
+- Arvin said "Yes, re-plan in phases" (2026-12-22, relayed by the Liquor License command center; `docs/decisions.md`).
+- The earlier one-phase plan (Texas lead tool, approved 2026-12-21) stays in git history: `docs/PLAN.md` at 2334298. Its decisions stand unless this plan names a change (section 8).
+- The tracker plan before that: `docs/PLAN.md` at b72fa8a.
+- Written 2026-12-22 by the Liquor License lead. This document is planning only (LOW). Each phase carries its own tier (section 5).
 
 ---
 
 ## 1. Goal
 
-A web portal that lists **every new Texas liquor license or permit approval in the last 30 days**, with **Harris County and Montgomery County** first and **statewide** coverage. It shows the type (bar, restaurant, liquor store, distributor, with **distributors the priority**), is **searchable by ZIP code and city**, and shows contact details **where the public record has them**. Its purpose is sales outreach for Java Lava in Texas.
+Give Deshorn King a link he can open to **every new Texas liquor license or permit approval in the last 30 days** (Harris and Montgomery first, then statewide; distributors first; searchable by ZIP and city), with the owner name, trade name and addresses that TABC publishes. Do it on **staging first**, as fast as the approved rules allow.
 
-The tool only shows public records. It never contacts anyone.
+Then grow toward his full ask, one approved phase at a time:
+- the same directory for Florida, New York and New Jersey;
+- emails, phone numbers and points of contact, "like DOX".
+
+The tool only shows records. It never contacts anyone.
 
 ## 2. Facts (with sources)
 
@@ -19,155 +24,165 @@ The tool only shows public records. It never contacts anyone.
 | # | Who · when · where | What was said |
 |---|---|---|
 | P1 | Deshorn King, WhatsApp to Arvin, 2026-12-21 03:41 Manila (relayed by the main command center; requirements only) | "every single new liquor license approvals within the last 30 days and Harris County Texas and Montgomery County Texas", "bar restaurant liquor store distributor … especially distributors", "also statewide", "make a portal so I can search my ZIP Code city", "phone numbers their contact information if possible", "so that we can start pushing sales for Java lava in Texas" |
-| P2 | Arvin, 2026-12-21 about 01:15 ET (relayed) | "hey the one that i ask for and the message of deshorn are the same project": this project **is** Deshorn's ask (`docs/decisions.md`) |
+| P2 | Arvin, 2026-12-21 about 01:15 ET (relayed) | "hey the one that i ask for and the message of deshorn are the same project" |
 | P3 | Deshorn to Asim Sohail, 1:1, 2026-07-07 (Drive doc `1WvlQUG2UKFXwfW1NTFExVjgGTUJxfydDNY6-UMQriiE`, 00:41:42–00:48:58) | The earlier form of the same need: license-holder lists from public state lookups as distribution leads for Java Lava |
+| **P4** | Deshorn, "LogisX & OQG daily meeting with Deshorn King", 2026-12-21 (Gemini notes and transcript, Drive doc `1o6YGO-sRTOCr_Uo86VgKTxekpZ6cy5aD0kK9U1kpy1Y`, 00:30:16–00:31:11; checked by the Liquor License command center, note `chat-summaries/liquor-license-approval/2026-12-22-0027-ET-…-deshorn-dox-style-scope-ask.md`) | Wants it "like docs" (Arvin: "just like with Doc, uh Doc was a broker dealer"); owner information, email, phone number and points of contact; Texas, Florida, New York and New Jersey ("cuz all this stuff be supposed to be public information"); "send me the the link so I can take a look at it". Arvin said he would push it to staging once approved. |
+| **P5** | Arvin, 2026-12-22 (relayed by the Liquor License command center) | "Yes, re-plan in phases", answering the three-phase recommendation (section 5) |
 
-### Official data source: TABC on the Texas Open Data Portal (all checked 2026-12-21)
+"Doc" being DOX (the broker-dealer lead-gen app, `../fis-lead-gen`, rebuild `../dox-rebuild`) is an **inference** from the transcript wording and the DOX README ("a paid-API email/contact enrichment pipeline (Apollo/Hunter)"). Deshorn has not confirmed it.
+
+### What P4 adds beyond the approved v1
+| Deshorn's ask (P4) | Approved v1 (project CLAUDE.md, 2026-12-21) | Where this plan puts it |
+|---|---|---|
+| A link he can open | No deploy path yet | **Phase A**: staging |
+| Owner names | Yes, from TABC (HIGH, personal data) | Phase A |
+| Texas | Texas (Harris, Montgomery, statewide) | Phase A |
+| Florida, New York, New Jersey | Out of scope | **Phase B**, after research |
+| Emails, phones, points of contact | Out of scope (people-data enrichment; paid phone source) | **Phase C**, its own HIGH plan, after Arvin's yes |
+
+### Official data source for Texas: TABC on the Texas Open Data Portal (checked 2026-12-21)
 Each query was a small SODA aggregate or a 3-5 row sample, with no bulk download.
 
 | Dataset | ID | What it holds | Refresh |
 |---|---|---|---|
-| **TABC License Information** | `7hf9-qc9f` | One row per primary license, 129,508 rows. 53 fields, including `license_type` (2-char code), `license_id`, `primary_status`, `license_status`, **`original_issue_date`** ("first issued to the owner"), `current_issued_date`, `expiration_date`, `tier` (Manufacturing / Distribution / Retail / Other), `subordinates` plus flags (`fb` food & beverage, `lh`, `lp`, `sd`…), `trade_name`, `owner`, `address`, `city`, `zip`, `county`, the six `mail_*` fields, `phone`, `application_id`, `application_submission_date` | Daily (rows updated 2026-12-20) |
-| **Pending Original New Primary and Subordinate License Applications** | `mxm5-tdpj` | About 806 new original applications in "Received" / "In Review" status (no renewals): `application_id`, `license_type`, `applicationstatus`, `submission_date`, `trade_name`, `owner`, `address`, `city`, `zip`, `county`, `phone` | Daily (updated 2026-12-20) |
-| TABCLicenses | `kguh-7q9z` | Legacy-number to current-number lookup, with no dates and no phone | Updated 2026-12-20 |
+| **TABC License Information** | `7hf9-qc9f` | One row per primary license, 129,508 rows, 53 fields: `license_type`, `license_id`, `primary_status`, `license_status`, **`original_issue_date`**, `current_issued_date`, `expiration_date`, `tier`, `subordinates` and flags (`fb`, `lp`, `sd`…), `trade_name`, `owner`, `address`, `city`, `zip`, `county`, the `mail_*` fields, `phone` (always empty), `application_id`, `application_submission_date` | Daily (rows updated 2026-12-20) |
+| **Pending Original New Primary and Subordinate License Applications** | `mxm5-tdpj` | About 806 new applications in "Received" / "In Review" | Daily (updated 2026-12-20) |
 
-Sources:
-- Metadata: https://data.texas.gov/api/views/7hf9-qc9f.json and https://data.texas.gov/api/views/mxm5-tdpj.json
-- API endpoint: `https://data.texas.gov/resource/<id>.json`
-- Catalog: https://api.us.socrata.com/api/catalog/v1?domains=data.texas.gov&q=TABC
+Sources: https://data.texas.gov/api/views/7hf9-qc9f.json, https://data.texas.gov/api/views/mxm5-tdpj.json, endpoint `https://data.texas.gov/resource/<id>.json`.
 
 What the data supports:
-- **"New in the last 30 days" can be derived.** Use `original_issue_date`, which is separate from `current_issued_date` (renewals).
-  - Since 2026-11-21: **518** new statewide, **69** in Harris, **9** in Montgomery.
-  - For comparison, 1,553 rows had only a renewal in the same window.
-  - Not checked: whether a change of owner gets a new `original_issue_date`.
-- **County, city and ZIP are filterable.** `county` holds plain names ("Harris", "Montgomery"). ZIP comes as 5 or 9 digits. Out-of-state licensees have no county (118,801 of 129,508 rows do have one).
-- **No public phone or email.** `count(phone)` is **0 of 129,508** in `7hf9`, and the `mxm5` metadata says its `phone` field is null. There is no email field. The public contact data is the trade name, the owner, the premises address and the mailing address.
-- **API access:**
-  - The Socrata SODA API is the only official bulk access found.
-  - Without an app token, requests share an IP pool and may get HTTP 429. With an `X-App-Token` header they are not throttled unless abusive ([Socrata app tokens](https://dev.socrata.com/docs/app-tokens.html), no date).
-  - The Socrata/Tyler terms of service text was **not checked** (the pages did not load).
-- **The TABC Public Inquiry tool** (https://apps.tabc.texas.gov/publicinquiry/) builds lists by location, type, status or original issue date.
-  - TABC's site policies forbid circumventing security features or "use … other than as intended" ([TABC Site Policies](https://www.tabc.texas.gov/about-us/tabc-site-policies/), no date).
-  - **Not used**: the open-data API covers the same records without scraping.
+- **"New in the last 30 days"** comes from `original_issue_date` (renewals move `current_issued_date` instead). Since 2026-11-21: **518** new statewide, **69** in Harris, **9** in Montgomery; 1,553 rows had only a renewal. Not checked: whether a change of owner gets a new `original_issue_date`.
+- **County, city and ZIP are filterable.** `county` holds plain names. ZIP is 5 or 9 digits.
+- **No public phone or email.** `count(phone)` is 0 of 129,508; no email field. Public contact data is the trade name, owner, premises address and mailing address.
+- **API access:** SODA is the only official bulk access found. Without an app token, requests share a throttled pool; with `X-App-Token` they are not throttled unless abusive ([Socrata app tokens](https://dev.socrata.com/docs/app-tokens.html), no date). The data.texas.gov registration is done; the token is not yet stored (Arvin's step).
+- **The TABC Public Inquiry tool** is not used (TABC site policies; the open-data API covers the same records).
 
 ### TABC license types mapped to Deshorn's categories
 Source: [TABC license and permit descriptions](https://www.tabc.texas.gov/licensing/license_and_permit_description.asp) (no date).
 
 | Category | Codes | Notes |
 |---|---|---|
-| **Distributor / wholesaler** (priority) | BB General Distributor, BC Branch Distributor (beer); W Wholesaler (spirits and wine); X General Class B Wholesaler (wine) | The dataset tags these as `tier` = "Distribution". Subordinate permits: LP Local Distributor, SD Brewer's Self-Distribution |
-| **Bar / on-premise** | MB Mixed Beverage, BG Wine and Malt Beverage Retailer, BE Retail Dealer On-Premise, N / NB Private Club, NE Private Club Exemption | |
-| **Restaurant** | MB or BG **with** the FB Food and Beverage Certificate | There is no separate restaurant license type. Detected from the `fb` flag and `subordinates` |
-| **Liquor / package store** | P Package Store, Q Wine-Only Package Store, BQ Wine and Malt Off-Premise, BF Retail Dealer Off-Premise | |
-| Manufacturer / other | BW, G, D, DS, BN, S, NT, CD, J/JD, AW, C, PR, ET | Shown as "Other". Filterable, not the default view |
-
-In the last 30 days the new licenses in Harris and Montgomery were MB 31, BG 15, Q 10, BQ 8, P 5, NT 5, BF 2, W 1 and D 1.
+| **Distributor / wholesaler** (priority) | BB, BC (beer); W (spirits and wine); X (wine) | `tier` = "Distribution". Subordinates LP, SD |
+| **Bar / on-premise** | MB, BG, BE, N / NB, NE | |
+| **Restaurant** | MB or BG **with** the FB certificate | No separate restaurant type |
+| **Liquor / package store** | P, Q, BQ, BF | |
+| Manufacturer / other | BW, G, D, DS, BN, S, NT, CD, J/JD, AW, C, PR, ET | "Other"; filterable, not the default view |
 
 ### Outreach rules to flag (general information, not legal advice; counsel to confirm)
-- **Texas Public Information Act:** an agency "may not inquire into the purpose" of a request (Gov't Code §552.222(b), https://tcss.legis.texas.gov/resources/GV/htm/GV.552.htm). No provision limiting commercial use of this data was found. About the last 15K characters of the chapter were **not checked**.
-- **TCPA, 47 CFR 64.1200** (read on the LII mirror, https://www.law.cornell.edu/cfr/text/47/64.1200, amended 2026-10-26; the official eCFR is **not checked**):
-  - Autodialed or prerecorded calls and texts to cell phones need prior express consent, with no B2B exception; telemarketing of that kind needs written consent.
-  - The national Do-Not-Call list covers residential subscribers (and wireless numbers).
-  - Calls only 8am–9pm.
-  - Keep an internal do-not-call list and honor requests within 10 business days.
-- **Texas no-call (Bus. & Com. Code ch. 304):** calls to a business are exempt unless the business asked not to be called (§304.004(3), https://tcss.legis.texas.gov/resources/BC/htm/BC.304.htm).
-- **Texas telemarketing registration (ch. 302):** a certificate is required (§302.101), with an exemption for selling to a business that resells (§302.056, https://tcss.legis.texas.gov/resources/BC/htm/BC.302.htm). That likely fits selling to licensed retailers and distributors; counsel to confirm.
-- **CAN-SPAM:** "no exception for business-to-business email". Requires honest headers, an ad disclosure, a physical address, and an opt-out honored within 10 business days ([FTC guide](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business), edited Jan 2024).
+- **Texas Public Information Act:** an agency "may not inquire into the purpose" of a request (Gov't Code §552.222(b)). No limit on commercial use found; about the last 15K characters of the chapter **not checked**.
+- **TCPA, 47 CFR 64.1200** (LII mirror; official eCFR **not checked**): autodialed or prerecorded calls and texts to cell phones need prior express consent, with no B2B exception; telemarketing of that kind needs written consent; national DNC; calls 8am–9pm; internal DNC list honored within 10 business days.
+- **Texas no-call (Bus. & Com. Code ch. 304):** calls to a business are exempt unless it asked not to be called (§304.004(3)).
+- **Texas telemarketing registration (ch. 302):** certificate required (§302.101), with an exemption for selling to a business that resells (§302.056); counsel to confirm.
+- **CAN-SPAM:** "no exception for business-to-business email" ([FTC guide](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business), Jan 2024).
+- These matter most in Phase C (emails and phones), where the app would hold the contact points the rules govern.
 
-### House context
-- C0 on `feat/c0-contract` (local head b72fa8a, remote 7dad67c) contains:
-  - Next 16 + Better Auth with **required TOTP** (including the before-hook that refuses `/admin/*` without enrolled 2FA), invite-only accounts, roles and guards
-  - Prisma 7 + Postgres 16 with the append-only `AuditLog` trigger
-  - the house design system, the app shell, CI, Docker, and Vitest/Playwright tests
-- Local checks were green on 2026-12-21: typecheck, lint, 29 unit tests, build, 7 e2e. CI has never run, because the push needs the GitHub `workflow` scope (Arvin's step).
+### House context (checked 2026-12-22)
+- `feat/c0-contract` at 2334298, 13 commits ahead of `origin` (at 7dad67c), not pushed. Draft PR #1 is open at 7dad67c. C0 holds Next 16 + Better Auth with required TOTP, Prisma 7 + Postgres 16 with the append-only `AuditLog`, the design system, shell, CI, Dockerfile and tests. Local checks were green on 2026-12-21; CI has never run (the push needs the GitHub `workflow` scope).
+- The C0-trim plan (`docs/plans/C0-contract.md`, revised) is approved and on hold "until Deshorn has seen the UI mockups and Arvin says go". Deshorn's P4 words read as his feedback (command center note, 2026-12-22 00:27 ET); Arvin's go is question 1.
+- Deploy precedent: `../alchemydev-crm` builds images on GitHub runners, pushes to GHCR, and deploys and runs scheduled jobs on a `[self-hosted, vps]` runner (`.github/workflows/deploy.yml:12-18,59-71`; `automations.yml:6,16`), behind nginx with Let's Encrypt (`DEPLOYMENT.md:79-104`). Details in `docs/plans/D1-staging-deploy.md`.
+- This repo has no guards installed (`.claude/` holds only `worktrees/`; checked 2026-12-22). Server writes in D1 need the standard production guard first (question 5).
 
 ## 3. Assumptions (each to be confirmed)
 | # | Assumption | How to confirm |
 |---|---|---|
-| A1 | "New approval" means a license whose `original_issue_date` is in the window. Renewals are excluded. Pending new applications are shown separately as "coming soon". | Question 4 |
-| A2 | Users are Deshorn and his sales team, a handful of people, not the public. | Question 3 |
-| A3 | Phone numbers are not in the official data, so v1 shows the trade name, owner, premises and mailing address, plus a link to the TABC record. | Question 2 |
-| A4 | One daily import is enough, since the source refreshes daily. | Settled by the source cadence |
-| A5 | Owner names can be individuals (sole proprietors). They are public records, but they stay out of the repo, tests, logs and reports. Fixtures use made-up rows. | Data rule, no question |
+| A1 | "New approval" = `original_issue_date` in the window; renewals excluded; pending applications on their own page | Approved 2026-12-21 |
+| A2 | Users are Deshorn and his sales team, a handful of people, invite-only with required 2FA | Approved 2026-12-21 |
+| A3 | Deshorn's P4 words count as his mockup feedback: he wants a working link, not another mockup round | Question 1 |
+| A4 | Staging may hold the real public TABC data and Deshorn's real account, handled like production (2FA, audit log, no data in logs or reports) | Question 3 |
+| A5 | "Like DOX" means DOX's contact-enrichment pattern (Apollo/Hunter), not DOX's code or UI | Phase C research; Deshorn not asked yet (Arvin, 2026-12-21: phones decided without asking him now) |
+| A6 | Florida, New York and New Jersey publish usable licensee data | Phase B research session (the command center started it) |
 
-## 4. Options
+## 4. Options for the phasing
 
 | | Option | Trade-offs |
 |---|---|---|
-| **A (recommended)** | **Reuse C0, plus a daily import into Postgres and a search portal.** A small server-side job pulls `7hf9-qc9f` and `mxm5-tdpj` through SODA into a `License` / `PendingApplication` table, keyed by `license_id` / `application_id`, with an `ImportRun` log. The portal queries Postgres. | Fast filters and saved "as of" history (the source only holds current state), and the portal keeps working when Socrata is slow. Reuses the auth, 2FA, audit, shell and CI already built. Cost: one scheduled job, decided in D1. Needs no new package (native `fetch`). |
-| B | Live proxy: each search queries SODA directly, with no copy of the data | Less code and no job. But every search depends on Socrata's uptime and throttling, there is no history of what was new on a past day, and it is harder to tag categories consistently. |
-| C | No app: a daily CSV or Google Sheet emailed to Deshorn | Quickest. Fails "make a portal so I can search my ZIP Code city" (P1), and it sends data (a send needs Arvin's yes). |
+| **A (recommended, approved as P5)** | **Phases: A Texas on staging; B more states after research; C contacts as its own HIGH plan** | Deshorn gets a real link soonest, from data we already verified. Paid and personal-data work waits for its own yes. Each state is added as data behind the same portal. |
+| B | Build all four states and enrichment before any link | Matches the full ask at once, but the link waits on research, a paid vendor, legal review and four data adapters. |
+| C | Send another mockup round first | No working data; Deshorn asked for a link (P4). |
 
-**Stack:** the approved stack still fits (Next.js 16, Better Auth, Prisma, the Postgres client). Changes:
-- The **S3/MinIO file storage is no longer needed**; drop it.
-- A **scheduled import** is needed. Recommended: a `pnpm import:tabc` script in the repo, run once a day by a timer on the VPS, settled in the D1 plan.
-- GitHub Actions cron is **not recommended**: it would spend Actions minutes, and spend stays $0.
+**Schema for later states.** The C0 trim stays as approved (TABC-shaped `License`, `PendingApplication`, `ImportRun`). Phase B adds a source or state column with an additive migration once the research shows each state's fields. Adding it now would guess at sources not yet researched.
 
-### Reuse of C0
-| Keep | Drop or replace |
-|---|---|
-| Better Auth sign-in, required TOTP, the admin 2FA gate, invite-only accounts, `safeNext`, the proxy, page guards | The `counsel` role. Roles become `admin` and `staff` (Question 3) |
-| `AuditLog` with its trigger, and `writeAudit()` | Tracker models: `Entity`, `Facility`, `Application`, `StatusEvent`, `RegulatorRequest`, `Deadline`, `Document` (plus their domain enums and seed stubs) |
-| Design system, app shell, nav component, CI, Dockerfile, e2e harness | Stub routes `/applications`, `/applications/[id]`, `/deadlines`, and the documents and deadlines panel slots |
-| `docker-compose` Postgres | The MinIO service (`storage` profile) |
-| | **Add:** `License`, `PendingApplication`, `ImportRun` models; routes `/` (new this month), `/search`, `/pending`, `/admin/users` |
+## 5. Phases
 
-## 5. Slice plan (after Arvin approves this plan)
+### Phase A · Texas on staging (the link for Deshorn)
+- **Tier:** HIGH overall: auth and roles, owner names (personal data, project data rule) and a server deploy. Each slice keeps its own tier below.
+- **Scope:** TABC public data only; Harris and Montgomery first, statewide too; distributors first; filters by county, window, category, ZIP, city and name; the pending-applications page; trade name, owner, premises and mailing addresses, and a TABC link; "Source: TABC, as of <date>" on every row. **No phones, no emails, no export, no production.**
+- **Done means:** the staging URL works over HTTPS with a fresh daily import; Arvin and Deshorn each have an account with 2FA; Arvin sends Deshorn the link himself (any send is Arvin's).
 
-**Working model** (Arvin, 2026-12-21; `docs/decisions.md`):
-- The lead plans and writes the contract commit.
-- One task session per task, each in its own worktree with its own draft PR.
-- The lead merges per tier.
-
-| Slice | Tier | Who | Owns | Done means |
+| Slice | Tier | Proposed who (the command center assigns) | Owns | Done means |
 |---|---|---|---|---|
-| **C0 trim** (on `feat/c0-contract`) | HIGH (auth and schema) | Lead, inline | Schema and migration, `src/lib/domain.ts`, routes and nav, seed stubs, `docs/plans/C0-contract.md` (revised, approved by Arvin first) | Tracker parts removed; `License`, `PendingApplication`, `ImportRun` added; stubs for `/`, `/search`, `/pending`; CI green; the one HIGH review GO; squash-merge |
-| T1 Accounts | HIGH | Task session | `src/app/(app)/admin/**`, `src/server/users/**`, `e2e/admin.spec.ts` | Admin invites, sets the role and deactivates; tests per role |
-| T2 TABC import | NORMAL | Task session | `src/server/import/**`, `scripts/import-tabc.ts`, the category mapping in `src/lib/categories.ts`, `prisma/seed/licenses.ts` | Paged SODA pull of both datasets; idempotent upsert (a re-run changes nothing); an `ImportRun` row with counts and errors; category mapping per section 2; unit tests on made-up fixtures, including the renewal-vs-new rule |
-| T3 Search portal | NORMAL | Task session | `src/app/(app)/page.tsx`, `src/app/(app)/search/**`, `src/app/(app)/pending/**`, `src/components/leads/**`, `e2e/leads.spec.ts` | Default view: new in the last 30 days in Harris and Montgomery, distributors first. Filters: county (Harris / Montgomery / statewide), window, category, ZIP, city, name. A detail view with address, mailing address, owner and a link to the TABC record. Every row labeled "Source: TABC, as of <import date>". e2e at two widths |
-| T4 Export | NORMAL | Task session (after T3) | `src/app/api/export/**`, `src/server/export/**` | CSV of the current filter; each export audit-logged (who, filter, row count); an outreach-rules notice on the page (section 2) |
-| D1 Deploy | HIGH | Its own plan file | Workflows and server config | Staging and production on the CRM VPS, built off-box, plus the daily import timer, `trustedProxies` for the rate limit, and a Socrata app token if approved |
+| **C0 trim** | HIGH | Lead, inline, worktree `c0-trim` | As in `docs/plans/C0-contract.md` § 10 | Trim commit; push after the `workflow` scope; CI green; one HIGH review GO; squash-merge |
+| **T1 Accounts** | HIGH | Task session | `src/app/(app)/admin/**`, `src/server/users/**`, `prisma/seed/first-admin.ts`, `e2e/admin.spec.ts` | Admin invites by **single-use link** (no email send; nobody types another person's password), sets the role, deactivates, resets 2FA; the first admin is made the same way (question 6); tests per role |
+| **T2 TABC import** | HIGH (owner names) | Task session | `src/server/import/**`, `scripts/import-tabc.ts`, `src/lib/categories.ts`, `prisma/seed/licenses.ts` | Paged SODA pull of both datasets with native `fetch`; optional `X-App-Token`; idempotent upsert; `ImportRun` row; category mapping per § 2; fails loud and writes nothing partial; unit tests on made-up fixtures, including new-vs-renewal |
+| **T3 Search portal** | HIGH (shows owner names) | Task session | `src/app/(app)/page.tsx`, `src/app/(app)/search/**`, `src/app/(app)/pending/**`, `src/components/leads/**`, `e2e/leads.spec.ts`, `e2e/fixtures/leads.ts` | Default view, filters, detail view, as-of label; e2e at 1280 and 390 px on made-up rows that T3 seeds in its own fixture file |
+| **D1 Staging deploy** | HIGH | Plan: lead. Repo part: task session. Server part: per `docs/plans/D1-staging-deploy.md`, each server write on Arvin's yes | See the D1 plan | Staging live, daily import running, health check green |
 
-Waves:
-- **Wave 1:** T1 + T2, after C0 merges.
-- **Wave 2:** T3, then T4.
-- **D1** is planned while wave 2 runs.
+**Fastest order** (nothing is cut from the checks):
+1. **Now, in parallel:** Arvin's go on the C0 trim (question 1); this plan and the D1 plan approved (questions 2, 4); the guard set installed for this repo (question 5); the `workflow` scope (Arvin's browser approval; an agent starts it).
+2. **Lead:** builds the C0 trim inline (about one sitting), pushes, CI, review, merge.
+3. **After the C0 merge, four task sessions at once:** T1, T2, T3 and the D1 repo part. Their files don't overlap (table above and D1 § 10). T3 works on made-up rows and does not wait for T2.
+4. **Merges one at a time** (HIGH: green CI plus review GO each).
+5. **D1 server part** (can run while 3 and 4 finish): read-only VPS check, then the approved server writes, then the first deploy, import and health check.
+6. **First admin, then Deshorn's invite link;** Arvin sends him the staging link.
 
-No two tasks edit the same file. C0 owns the nav and the schema.
+### Phase A2 · after Deshorn has looked at staging (each needs a later yes)
+- Changes from Deshorn's review (planned when they come in).
+- **T4 Export** (CSV of the current filter, each export audit-logged, outreach-rules notice). **Tier raised to HIGH**, per the project data rule "exports (each one audit-logged)" (section 8).
+- **D2 Production deploy**, its own plan file, on Arvin's yes.
+
+### Phase B · Florida, New York and New Jersey (pending research)
+- **Status: pending research.** The command center started a separate read-only research session on FL, NY and NJ public licence data and on email and phone sources, with cost, legal and privacy notes. Its report lands in `chat-summaries/liquor-license-approval/`.
+- **Tier:** the research is LOW. Each state build is planned after the report: NORMAL for a public-data adapter unless the data or terms raise it to HIGH.
+- **Expected shape (to confirm):** one importer per state into the same tables, with an additive migration adding the source and state, and a state filter in the portal. No scraping where the state's terms forbid it.
+
+### Phase C · Emails, phones and points of contact (placeholder)
+- **Tier: HIGH** (personal data of business owners, often individuals; paid vendor; outreach law: TCPA, CAN-SPAM, Texas ch. 302/304).
+- **Status: placeholder, waiting on Arvin's yes.** Nothing is researched, bought or built here until then. The Phase B research report covers the sources, cost and legal notes that this plan will need.
+- **Likely shape (inference):** reuse DOX's Apollo/Hunter enrichment pattern. A paid API is a new vendor and a dependency ask; keys are secrets Arvin creates.
+
+### Out of scope until a later yes
+- Contacting anyone from the app (calls, texts, emails).
+- Emails, phones and points of contact (Phase C).
+- States other than Texas (Phase B).
+- Exports (Phase A2) and production (Phase A2).
+- Scraping the TABC Public Inquiry tool or any site whose terms forbid it.
+- People-data enrichment beyond an approved Phase C plan; writing to TABC or data.texas.gov; payments.
 
 ## 6. Verification
-- Import: a unit test per mapping rule and for "new vs renewal" (it must fail on a mapping that counts renewals); a re-run of the import on the same fixtures writes nothing new.
-- Portal: e2e for the default view, each filter, and ZIP/city search, using made-up seeded rows; a visual check at 1280 and 390 px.
-- Auth: the existing failing-first tests stay (admin 2FA gate, `safeNext`, guards).
-- After D1: one read-only check that the staging import count matches a SODA `count(*)` for the same filter.
+- Import: a unit test per mapping rule and for new-vs-renewal (it must fail on a mapping that counts renewals); a re-run on the same fixtures writes nothing new.
+- Portal: e2e for the default view, each filter and ZIP/city search, on made-up rows; a visual check at 1280 and 390 px.
+- Auth: the existing failing-first tests stay; T1 adds per-role tests.
+- Staging: the D1 checks (HTTPS, health, database not published, import count equal to a SODA `count(*)` for the same filter, read-only).
 
 ## 7. Risks and rollback
-- **No phone numbers in the official data:** the biggest gap against "phone numbers … if possible". v1 shows only what is public; a phone source needs its own decision (Question 2).
-- **Category mapping errors:** the mapping lives in one file with tests; unknown codes show as "Other" and never drop.
-- **Source changes** (field renames, outages): the import logs and fails loud, never writes partial rows, and the portal shows the last good "as of" date.
-- **Outreach misuse:** the tool does not dial, text or email. The page states the TCPA / CAN-SPAM / Texas rules, and compliance stays with the client.
-- **Personal data in owner names:** names stay out of the repo, logs, PRs and reports; exports are audit-logged.
-- **Rollback:** the import only writes this app's own tables, so a bad run is reverted by re-running from the source. Deploys roll back to the previous image tag (D1).
+- **Deshorn expects phones and emails in the first link.** Phase A shows what TABC publishes. Arvin's message with the link can say contacts come in a later phase (his words, his send).
+- **Personal data on staging:** owner names are public records but may be individuals. Staging gets production-grade handling: invite-only, 2FA, audit log, nothing in logs, PRs or reports.
+- **Shared VPS load:** the box hosts many stacks and was at 82% disk on 2026-08-11 (`../alchemydev-crm/VPS-DISK-HANDOFF.md:11`; today's figure not checked). Nothing builds on the box; D1 checks headroom first.
+- **Source changes:** the import fails loud and keeps the last good data; the portal shows the last good "as of" date.
+- **Rollback:** the import only writes this app's tables (re-run from the source). Staging rolls back to the previous image tag (D1 § 9). Code rolls back by reverting the squash commit through a PR.
 
-## 8. Questions for Arvin (numbered, recommendation first)
-1. **Approve this re-plan (Option A: reuse C0 + daily TABC import + search portal; slices C0 trim, T1–T4, D1)?** Recommend **yes**. On the yes, the lead writes the revised `docs/plans/C0-contract.md` (HIGH) for approval before any code.
-2. **Phone numbers:** TABC publishes none (0 of 129,508). Recommend **v1 without phones**: show the trade name, owner, addresses and a TABC link, and ask Deshorn if that is enough. A business-listing lookup (for example the Google Places API) would be a new paid vendor with caching limits, and needs its own plan and ask. No people-data enrichment.
-3. **Users and roles:** recommend **invite-only with required 2FA kept, roles `admin` and `staff`, `counsel` dropped**. Deshorn's team are `staff`.
-4. **"New approval" rule:** recommend **`original_issue_date` in the last 30 days** (window adjustable), with renewals excluded and pending new applications on their own "Pending" page.
-5. **Branch `feat/c0-contract` and draft PR #1:** recommend **keep and trim**:
-   - one more commit drops the tracker parts and adds the lead-tool schema, on the revised C0 plan;
-   - push once the `workflow` scope is added;
-   - then CI, the one HIGH review, and squash-merge.
+## 8. Changes to earlier decisions
+- **Slice order:** T3 joins wave 1 with T1 and T2 (it used to wait for wave 2), because the link needs the portal. T4 moves to Phase A2.
+- **Tiers:** T2, T3 and T4 go from NORMAL to **HIGH**, because they store, show or export owner names, which the project CLAUDE.md lists as HIGH. Each gets a plan file, a failing-first test and the one review.
+- **D1** is split: staging now (`docs/plans/D1-staging-deploy.md`), production later (D2).
+- **Import scheduling:** a scheduled GitHub workflow on the self-hosted VPS runner (CRM precedent), instead of a systemd timer (D1 § 4).
+- **Socrata token:** no longer blocks the first deploy. The daily import runs without it at first (one run a day); the token is added when Arvin has stored it.
+- **Project CLAUDE.md:** the scope and out-of-scope lines change (staged separately; question 7).
 
-   Closing it would throw away the reviewed-ready auth, 2FA gate, audit and CI work.
-6. **Socrata app token:** recommend **yes, before D1**. It is free but needs a data.texas.gov account, which is Arvin's step (accounts and keys). It is stored as a server secret. One daily import works without it, at some risk of throttling.
-7. **Project CLAUDE.md facts** (scope, out-of-scope list, systems of record, data rules) now describe the old tracker. Recommend **yes to updating them**; the lead stages the change and the command center applies it on Arvin's yes.
-8. **GitHub `workflow` scope** for abedubas-alchemydev: already a yes; still Arvin's step (`gh auth refresh -h github.com -s workflow`). Needed before the C0 push.
+## 9. Questions for Arvin (numbered, recommendation first)
+1. **Go on the C0 trim build now?** Deshorn's Dec 21 words read as his feedback, and he wants a link. Recommend **yes**: the lead builds it inline today.
+2. **Approve this phased plan** (Phase A as in section 5, with T3 in wave 1, T2/T3/T4 raised to HIGH, T4 and production moved to A2; Phases B and C as placeholders)? Recommend **yes**.
+3. **Staging holds the real public TABC data and Deshorn's real account**, handled like production? Recommend **yes**: it's the only way he sees real leads, and the records are public.
+4. **Approve the D1 staging plan** (`docs/plans/D1-staging-deploy.md`), including its hostname question? Recommend **yes**.
+5. **Install the standard guard set** (production, secrets, git, guard-edit) for this repo before any D1 server write? Recommend **yes**: a subagent stages it, and your Touch ID approves it.
+6. **First admin and invites by single-use link** (T1 changes `db:first-admin` so no one types a password for someone else; the agent puts your link on your Mac's clipboard, never printed)? Recommend **yes**.
+7. **Apply the staged project CLAUDE.md change** (scope and out-of-scope lines for the phases)? Recommend **yes**, on your look at the diff.
+8. **Phase C (emails and phones):** keep it parked until the Phase B research report is in? Recommend **yes**: that report gives the cost and legal notes Phase C needs.
 
-## 9. Not checked
-- The Socrata/Tyler terms of service text, and whether data.texas.gov has its own data-use page.
-- The official eCFR text of 47 CFR 64.1200 (the LII mirror was used), and FCC guidance on business wireless numbers and DNC.
+## 10. Not checked
+- The Socrata/Tyler terms of service text, and any data.texas.gov data-use page.
+- The official eCFR text of 47 CFR 64.1200, and FCC guidance on business wireless numbers.
 - Whether a change of ownership gives a new `original_issue_date`.
-- The TABC Public Inquiry page itself (it redirect-looped). It is not used.
-- The 2021 TABC license-types PDF (unreadable); the HTML page was used instead.
+- The VPS's current disk, RAM, ports, nginx vhosts and runners (D1 step 0).
+- That "Doc" is DOX (inference) and what Deshorn means by "points of contact".
+- Florida, New York and New Jersey data (Phase B research).
