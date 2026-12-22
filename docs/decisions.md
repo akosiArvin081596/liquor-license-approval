@@ -128,3 +128,9 @@ The decisions below were all given in one answer. Arvin saw twenty-one questions
   - L8: a CI check fails when the migrations and the schema disagree, using a CI-only config file.
   - Principal words: Arvin, "Yes to all 21" (items 18–21).
   - Alternatives rejected: one shared database login; leaving actions pinned by tag.
+- **2026-12-22** · **T1 PR #6: a second fix round**:
+  - Decision: one more fix round, limited to the new Medium from the re-review. An admin could send `userId` as an array: Better Auth turns it back into the id, but the hooks read the raw value, so the self-demotion check and the audit lookup missed it. The before hook now refuses any admin write whose `userId` is not a non-empty string. The focused re-review was GO, and the PR merged as `55e1c9d`.
+  - Why: the house rule allows one fix round and then asks Arvin. The finding was missed in round 1, not caused by the fix, and the fix was a few lines with tests that fail on the old code.
+  - Principal words: Arvin, "Yes, one more round" (in the command center, 2026-12-22).
+  - Alternatives rejected: closing PR #6 and replanning; merging with the Medium deferred.
+- **2026-12-22** · **H9, the GHCR packages are public**: no change was made. After the first publish (run 51067563504), both packages already showed Public because they take the repo's visibility, and an anonymous pull of `:staging` returns 200 (checked by the command center). Principal words: Arvin, "Yes to all" (D1 § 13 H9) and "yes all" (2026-12-22). Alternatives rejected: none.

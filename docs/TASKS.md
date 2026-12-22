@@ -7,34 +7,63 @@ The lead keeps this list. Follow-ups and review Lows go here as neutral pointers
 - [ ] **Docker image build** is not checked locally; D1 builds it on GitHub runners and checks it first.
 - [ ] **Project CLAUDE.md "Commands" section** still says the commands live on `feat/c0-contract`. C0 merged 2026-12-22 (`9e26716`); update it through the command center.
 - [ ] **Socrata app token** (Arvin's step: store it in 1Password). The first import runs without it (decision 2026-12-22); add it to the staging import once stored.
-- [ ] **Phase C build** (`docs/plans/C-contacts.md`, approved 2026-12-22): C1a is held until wave 1 merges and is assigned right after T3 merges (Arvin, "Yes to all three"). It needs a schema amendment from the lead and a section in T3's detail view. C1b also waits for the Comptroller key. C2 waits for the client's Hunter account and the Data Axle quote. C3 waits for the client's written DNC and consent confirmation.
+- [ ] **Phase C build** (`docs/plans/C-contacts.md`, approved 2026-12-22): C1a started 2026-12-22 after T3 merged; it plans first and waits for Arvin's yes. It needs a schema amendment from the lead and a section in T3's detail view. C1b also waits for the Comptroller key. C2 waits for the client's Hunter account and the Data Axle quote. C3 waits for the client's written DNC and consent confirmation.
 - [ ] **Comptroller developer account** (Arvin's step, when C1b starts): create the free profile at `data-secure.comptroller.texas.gov` and store the API key.
 - [ ] **Ask Deshorn:** count NY grocery and drug stores as leads, or not (1,130 or 1,510 a month; `docs/plans/C-contacts.md` § 2).
 - [ ] **CI action upgrades and Dependabot** (D1 follow-up, Arvin "Yes to all 21", item 20): upgrade the SHA-pinned actions in `ci.yml` and `publish-staging.yml` to their current major versions, and add a Dependabot `github-actions` config. Dependabot PRs need Arvin's go to merge.
 - [ ] **Merge the licence-type label lists** (lead, after T2 and T3 both land; item 13): fold T3's own code-to-label list into T2's `src/lib/categories.ts`, or one shared module, with one test.
 - [ ] **Shared e2e sign-in helper** (lead): `e2e/shell.spec.ts`, T3's `e2e/leads.spec.ts` and T1's specs each carry a copy. Move it to one helper after wave 1.
-- [ ] **README and CLAUDE.md commands** (lead, after T2 merges): add `pnpm import:tabc` to the README command table, and stage it for the project CLAUDE.md.
+- [ ] **Project CLAUDE.md commands** (lead): stage `pnpm import:tabc [--dataset=licenses|pending] [--allow-mass-removal]` for the project CLAUDE.md through the command center. The README has it.
+- [ ] **Shell spec TOTP retry** (lead): `e2e/shell.spec.ts` can hit the 10-second TOTP rate-limit window (429) when tests enrol back to back. Retry once after the window, or fold it into the shared sign-in helper.
+- [ ] **Import memory** (T2 and D1): the import peaked at 1.28 GB RSS on 130K made-up rows. Check the VPS headroom before the first import (setup step 6), and consider streaming the pages into the upsert to lower the peak.
+
+### Must be fixed before the VPS server setup (command center, 2026-12-22)
+The command center brings the server setup to Arvin only after these are merged.
+- [ ] **D1 L-A, before the VPS role setup runs** (`docs/DEPLOYMENT.md` "Creating the database roles"): the `[ -n "$APP_PW" ] && [ -n "$MIGRATE_PW" ]` guard does not stop the snippet under `set -e`, so an empty password can go on to `CREATE ROLE`. Use an explicit `if … then exit 1`.
+- [ ] **D1 L-B, before the VPS role setup runs** (same snippet): a failed `CREATE ROLE … PASSWORD` is logged with its statement, so the password can reach the db log. Set `log_min_error_statement = panic` for that session, and make role creation idempotent so a re-run does not fail.
+- [ ] **D1 L-C, before the first import runs on the VPS** (`deploy/staging/docker-compose.yml`): the `import` service has no `mem_limit`, so a runaway import can starve the app and database. Add a limit above the 1.28 GB peak.
+
+### Wave-1 review Lows (2026-12-22; the reviews are in `chat-summaries/liquor-license-approval/`, files 0800, 0802, 0806, 0811, 0823 and 0902 ET)
+T2 import (PR #5):
+- [ ] **T2 L1** no tests for the pending >50% guard or for an active-only denominator.
+- [ ] **T2 L2** `--allow-mass-removal` should require `--dataset`, so one override can't cover both datasets.
+- [ ] **T2 L3** the Socrata token is sent on redirects; fetch with `redirect: "error"`.
+- [ ] **T2 L4** a body that drops mid-stream is reported as "not JSON" and not retried.
+- [ ] **T2 L5** a locally seeded database trips the mass-removal guard on the first real import.
+- [ ] **T2 L6** `run.test.ts` clears the tables of whatever `DATABASE_URL` points at; refuse unless it is a test database.
+- [ ] **T2 L7** the plan text says the error is re-thrown; the code returns it.
+
+T3 portal (PRs #3 and #8):
+- [ ] **T3 L1** a one-county search uses `equals` with `mode: "insensitive"` (ILIKE), so `%` and `_` act as wildcards; check the county against the list.
+- [ ] **T3 L2** a page number past the end shows an impossible "showing" range.
+- [ ] **T3 L3** an invalid page number blocks the results with no field highlighted.
+- [ ] **T3 L4** e2e cleanup is too wide in one place and too narrow in another, and leaves its admin user behind.
+- [ ] **T3 L5** the page guard is tested only signed out.
+- [ ] **T3 L6** the county `groupBy` runs on every Search load and is case-sensitive.
+- [ ] **T3 L7** (#8) `src/server/leads/detail.ts`: an id containing a NUL byte (`/search/license/%00`) probably gives a 500, not a 404. Check the id against `/^[a-z0-9-]{1,64}$/i` and add the case to `detail.test.ts`.
+
+T1 accounts (PR #6):
+- [ ] **T1 L6** an admin-plugin API write and its audit row are not in one transaction.
+- [ ] **T1 L7** the UI's row locks don't cover API writes: `/admin/set-role` and `/admin/ban-user` don't lock or re-check, so a UI and an API demotion at the same moment can leave no admin. Refuse in the before hook when the target is the last active admin.
+- [ ] **T1 L8** the impersonate-user array-id test does not assert that no session was created.
 
 ### PR #1 review Lows (review: GO, 2026-12-22; `chat-summaries/liquor-license-approval/2026-12-22-0209-ET-liquor-license-approval-pr1-high-review.md`)
-- [ ] **L1** `src/lib/auth.ts:22-44`: the admin endpoints (`/api/auth/admin/*`) write no `AuditLog` row. An `after` hook (T1) should write one row per successful write. D1 publishes nothing to staging before it lands.
-- [ ] **L2** `src/lib/auth.ts:39`: a client can send `trustDevice: true` to `/two-factor/verify-totp` or `/two-factor/verify-backup-code` and skip TOTP for 30 days on that browser. Refuse it in the `before` hook (T1).
-- [ ] **L3** `prisma/seed/first-admin.ts:15-22`: the user and its audit row are written outside one transaction, and a re-run doesn't repair a missing row (T1 rewrites the script).
 - [ ] **L5** `prisma/schema.prisma:234`: the comment names the first migration; the trigger is in the second.
-- [ ] **L6** No staff-role e2e test (404 at `/admin/users`, no Users link). Goes with T1's per-role tests.
-- [ ] **T1 notes from the review:** a 2FA reset must also delete the user's `twoFactor` row; `/admin/stop-impersonating` is refused while impersonating a user who hasn't enrolled TOTP.
 - [ ] **Guard set for this repo** (decisions 2026-12-22): held until guard-core p24 is settled (Arvin, "Do what is best"). It needs its own Touch ID helper. The command center briefs a fresh helper then (Read tool only, on the named reference files). Needed before the first D1 server write, not before C0 or wave 1.
 - [ ] **Update Deshorn on WhatsApp** (Arvin's commitment, Dec 21 meeting; Deshorn asked again 2026-12-21 22:10 ET). The command center drafted the text; the send is Arvin's. Later updates: when the staging link is ready, and when the Phase C options and costs are ready.
-- [ ] **Lead detail view** (Deshorn, WhatsApp 2026-12-21 22:10 ET: "click on the lead and expand"). Public fields in T3 (Phases A and B); contacts and "what they do" in Phase C (`docs/PLAN.md` § 5).
-- [ ] **Make the GHCR packages public** (D1 § 13 H9, approved 2026-12-22) after the first publish.
 - [ ] **GitHub Actions majors and Dependabot** (D1 § 14 question 3, approved as a follow-up 2026-12-22): move `ci.yml` to the current majors (checkout, setup-node, pnpm/action-setup, upload-artifact; the pinned v4/v5 lines include node20 runtimes) and add a `.github/dependabot.yml` for `github-actions`. Dependabot PRs merge only on Arvin's go-ahead.
 
 ### PR #4 review Lows deferred (review: NO-GO then fix round, 2026-12-22; `chat-summaries/liquor-license-approval/2026-12-22-0800-ET-liquor-license-approval-pr4-high-review.md`)
 - [ ] **#3** `deploy/staging/liquor-staging-deploy.sh` health URL `/sign-in`: it likely runs no database query, so a wrong `liquor_app` password or a missing grant passes the health check. Probe a route that runs `SELECT 1` as `DATABASE_URL`.
 - [ ] **#5** `deploy/staging/grants.sql`: idempotent but not convergent. Start with `REVOKE ALL` on tables and sequences, then grant, inside `BEGIN; … COMMIT;`. Add `has_table_privilege` asserts for the exact `"AuditLog"` set (REFERENCES, TRIGGER) and a table created after the first run to `grants.test.sh`.
 - [ ] **#10** `deploy/staging/test/deploy.test.sh`: add the remaining failure paths: prune, the flock skip, a pull or digest failure. (A failed health check with no previous deploy, and the repeat loop, are covered in the fix round.)
-- [ ] **#11** The import timer fails daily until T2's `scripts/import-tabc.ts` is on `main`. Keep the server-step order: enable `liquor-staging-import.timer` only after T2 merges.
+- [ ] **#11** The import timer needs T2's `scripts/import-tabc.ts` on `main`: done with PR #5 (`619adad`). Close this once the server setup enables `liquor-staging-import.timer` after D1 L-C.
 
 ## Closed
+- [x] **Make the GHCR packages public** (D1 § 13 H9): no change needed. After the first publish (run 51067563504, 2026-12-22) both `liquor-license-approval-app` and `liquor-license-approval-tools` already showed Public (they took the repo's visibility), and an anonymous pull of `:staging` returns 200 (checked by the command center).
+- [x] **README import command** (after T2 merged): `pnpm import:tabc` is in the README command table.
+- [x] **Lead detail view** shipped in PR #8 (`34bb9eb`): Phase A sections; Phase C sections come later.
+- [x] **PR #1 L1, L2, L3, L6 and the T1 notes** (audit rows for admin writes, refusing `trustDevice`, the first-admin transaction, staff-role e2e, 2FA reset and impersonation): done in T1's PR #6 (`55e1c9d`).
 - [x] Staging `db` service env: `db` now gets only the three `POSTGRES_*` values (PR #4 review #4).
 - [x] **L4** AuditLog trigger owner (D1, § 14): migrations and `deploy/staging/grants.sql` run as `liquor_migrate`; the app and import run as `liquor_app` (SELECT and INSERT only on `"AuditLog"`). Tested in `deploy/staging/test/grants.test.sh`, in CI.
 - [x] **L7** Actions pinned to full commit SHAs in `ci.yml` and `publish-staging.yml` (D1, § 14).
