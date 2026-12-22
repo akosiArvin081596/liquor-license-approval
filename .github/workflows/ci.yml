@@ -37,11 +37,11 @@ jobs:
       BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Staging deploy script (stubbed docker and curl)
         run: bash deploy/staging/test/deploy.test.sh
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -50,6 +50,16 @@ jobs:
         run: pnpm db:generate
       - name: Apply migrations (includes the AuditLog trigger)
         run: pnpm db:deploy
+      - name: Migration drift check (migrations vs schema)
+        env:
+          # Made-up, CI-only shadow database on the same service.
+          SHADOW_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci_shadow
+        run: |
+          echo 'CREATE DATABASE ci_shadow;' | pnpm exec prisma db execute --stdin
+          pnpm exec prisma migrate diff --config prisma/drift-check.config.ts \
+            --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
+      - name: Staging grants (made-up liquor_app role, dropped after)
+        run: bash deploy/staging/test/grants.test.sh
       - name: Seed scripts load under Node
         run: pnpm db:seed
       - name: Route types
@@ -66,7 +76,7 @@ jobs:
         run: pnpm test:e2e
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: playwright-report/
