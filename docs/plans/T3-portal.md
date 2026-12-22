@@ -110,7 +110,7 @@ Every file below is in the brief's "Owns" list. I don't touch the schema, `src/l
    - a removed row;
    - two `ImportRun` rows (`succeeded`) with a made-up "as of" date.
 
-   Every made-up ID starts with `E2E-T3-`, and the fixture deletes only those rows (and their `ImportRun` rows) afterwards. Assertions only look at fixture rows, so rows from T2's seed don't break them.
+   Every made-up ID starts with `E2E-T3-`, and the fixture deletes only those rows (and their `ImportRun` rows) afterwards. Assertions only look at fixture rows, so rows from T2's seed don't break them. The fixture's `ImportRun` rows finish at the time the fixture runs, so they are newer than any seed run and the "as of" line shows the fixture's date.
 8. **e2e spec** (`e2e/leads.spec.ts`): its own made-up admin with TOTP, as `shell.spec.ts` does. The sign-in helper is copied into the spec, because `e2e/shell.spec.ts` is not mine; a shared helper can follow with the lead.
 9. **Local checks:**
    - Create `llapp_t3` in `llapp-c0-pg` (`CREATE DATABASE`), and pass `DATABASE_URL` on the command line. Never touch `llapp`. Drop `llapp_t3` when the PR merges.
@@ -123,6 +123,11 @@ Every file below is in the brief's "Owns" list. I don't touch the schema, `src/l
 On `main` the three pages are stubs and `src/server/leads/` does not exist, so every case below fails there: the unit tests can't import the module, and the e2e cases find the stub text instead of rows. I run them on `main` first and record the result in the PR.
 
 **Query tests** (`src/server/leads/*.test.ts`, Vitest, on the test database, made-up rows only):
+- **Shared database.** CI runs every test file against one database. T2's `run.test.ts` (draft PR #5) clears `License`, `PendingApplication` and `ImportRun` when it starts, and restores the made-up seed afterwards (the lead, 2026-12-22). So:
+  - Every T3 test creates its own rows, with unique made-up IDs (`T3-TEST-<random>`).
+  - It filters and asserts only on those rows: whether they are present, and their order relative to each other. It never asserts on table totals or on seed rows.
+  - Each test runs inside a Prisma transaction that is rolled back at the end, and the query functions take the client as a parameter. Nothing a test writes outlives it, and T2's clearing can't affect it.
+  - The "null with no run" case deletes `ImportRun` rows inside that same rolled-back transaction. The "newest succeeded wins" case gives its own runs made-up dates later than any seed run, so the outcome doesn't depend on seed rows.
 - Window edge: a licence on the first day of a 30-day window is in; the day before is out; the same holds when the clock is just before and just after midnight in Texas (A1).
 - Each filter on its own: county (focus, statewide, one county, mixed case), each category and a set of categories, ZIP, city (part, mixed case), name (trade name, owner, part, mixed case).
 - `%` and `_` in the name and city text are literal (A4).
