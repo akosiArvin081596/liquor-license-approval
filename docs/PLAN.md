@@ -28,6 +28,7 @@ The tool only shows records. It never contacts anyone.
 | P3 | Deshorn to Asim Sohail, 1:1, 2026-07-07 (Drive doc `1WvlQUG2UKFXwfW1NTFExVjgGTUJxfydDNY6-UMQriiE`, 00:41:42–00:48:58) | The earlier form of the same need: license-holder lists from public state lookups as distribution leads for Java Lava |
 | **P4** | Deshorn, "LogisX & OQG daily meeting with Deshorn King", 2026-12-21 (Gemini notes and transcript, Drive doc `1o6YGO-sRTOCr_Uo86VgKTxekpZ6cy5aD0kK9U1kpy1Y`, 00:30:16–00:31:11; checked by the Liquor License command center, note `chat-summaries/liquor-license-approval/2026-12-22-0027-ET-…-deshorn-dox-style-scope-ask.md`) | Wants it "like docs" (Arvin: "just like with Doc, uh Doc was a broker dealer"); owner information, email, phone number and points of contact; Texas, Florida, New York and New Jersey ("cuz all this stuff be supposed to be public information"); "send me the the link so I can take a look at it". Arvin said he would push it to staging once approved. |
 | **P5** | Arvin, 2026-12-22 (relayed by the Liquor License command center) | "Yes, re-plan in phases", answering the three-phase recommendation (section 5) |
+| **P6** | Deshorn King, WhatsApp to Arvin, 2026-12-22 11:10 Manila (2026-12-21 22:10 ET); read read-only by the Liquor License command center in WhatsApp Web; requirements only, not an approval | Wants updates on "New York, New Jersey Miami" ("Miami" very likely means Florida: an inference). "I need to be able to find names, email address, phone numbers, etc based on the contact" (repeats P4; Phase C). New: "I want to be able to click on the lead and expand The view figure out who they are, what they do" (a lead detail view: Phase A public fields, Phase C enrichment) |
 
 "Doc" being DOX (the broker-dealer lead-gen app, `../fis-lead-gen`, rebuild `../dox-rebuild`) is an **inference** from the transcript wording and the DOX README ("a paid-API email/contact enrichment pipeline (Apollo/Hunter)"). Deshorn has not confirmed it.
 
@@ -114,7 +115,21 @@ Source: [TABC license and permit descriptions](https://www.tabc.texas.gov/licens
 | **C0 trim** | HIGH | Lead, inline, worktree `c0-trim` | As in `docs/plans/C0-contract.md` § 10 | Trim commit; push after the `workflow` scope; CI green; one HIGH review GO; squash-merge |
 | **T1 Accounts** | HIGH | Task session | `src/app/(app)/admin/**`, `src/server/users/**`, `prisma/seed/first-admin.ts`, `e2e/admin.spec.ts` | Admin invites by **single-use link** (no email send; nobody types another person's password), sets the role, deactivates, resets 2FA; the first admin is made the same way (question 6); tests per role |
 | **T2 TABC import** | HIGH (owner names) | Task session | `src/server/import/**`, `scripts/import-tabc.ts`, `src/lib/categories.ts`, `prisma/seed/licenses.ts` | Paged SODA pull of both datasets with native `fetch`; optional `X-App-Token`; idempotent upsert; `ImportRun` row; category mapping per § 2; fails loud and writes nothing partial; unit tests on made-up fixtures, including new-vs-renewal |
-| **T3 Search portal** | HIGH (shows owner names) | Task session | `src/app/(app)/page.tsx`, `src/app/(app)/search/**`, `src/app/(app)/pending/**`, `src/components/leads/**`, `e2e/leads.spec.ts`, `e2e/fixtures/leads.ts` | Default view, filters, detail view, as-of label; e2e at 1280 and 390 px on made-up rows that T3 seeds in its own fixture file |
+| **T3 Search portal** | HIGH (shows owner names) | Task session | `src/app/(app)/page.tsx`, `src/app/(app)/search/**`, `src/app/(app)/pending/**`, `src/components/leads/**`, `src/server/leads/**`, `e2e/leads.spec.ts`, `e2e/fixtures/leads.ts` | Default view, filters, **lead detail view** (below), as-of label; e2e at 1280 and 390 px on made-up rows that T3 seeds in its own fixture file |
+
+**Lead detail view** (Deshorn, P6: "click on the lead and expand The view figure out who they are, what they do"). One view per licence (and per pending application), opened from any list row, built by T3 so later phases add sections to it without changing its route:
+
+| Section | Fields | Phase |
+|---|---|---|
+| Who (public record) | Trade name (DBA); owner or legal name | A (Texas); B (NY legal name and DBA; FL owner name and DBA) |
+| What they hold | Licence type code and its plain label, category, tier, subordinate permits, food-and-beverage flag | A; B per state's codes |
+| When | Original issue date ("new" badge if in the window), current issue, expiration, status and status-change date; for pending: submission date and application status | A; B |
+| Where | Premises address with county; mailing address; a map link built from the address (no map API) | A; B (NY has no mailing address) |
+| Source | "Source: TABC, as of <date>", a link to the TABC record (or the TABC public inquiry home if no deep link is verified) | A; B per state |
+| Contacts: who to call or email, their role | Business main phone, email where found, named contact and role, with each value's source and date | **C only** (own HIGH plan; on demand per lead, audit-logged, capped; business lines first) |
+| What they do (business profile) | Business description, website, business type beyond the licence | **C only** |
+
+In Phase A the two Phase C sections are not shown (no empty placeholders that suggest data is coming without a yes).
 | **D1 Staging deploy** | HIGH | Plan: lead. Repo part: task session. Server part: per `docs/plans/D1-staging-deploy.md`, each server write on Arvin's yes | See the D1 plan | Staging live, daily import running, health check green |
 
 **Fastest order** (nothing is cut from the checks):
@@ -138,7 +153,15 @@ Source: [TABC license and permit descriptions](https://www.tabc.texas.gov/licens
   - `f8i8-k2gm` Current Pending Licenses (metadata per the research report; not checked by the lead).
   - Gaps: no mailing address; the owner is the legal name (often an LLC). Terms: OPEN-NY Terms of Use, any lawful use; whether its bot clause binds SODA API use is not checked.
   - Shape: the T2 importer made generic over a per-state field map; an additive migration adds the state (and source) to `License`, `PendingApplication` and `ImportRun`; a state filter in the portal; NY's own category mapping.
-- **B2 Florida.** DBPR ABT reportedly publishes daily CSV extracts (licensee and daily activity files). **Not checked:** the site sits behind a Cloudflare check. A read-only helper reads the public-records, layout and ReadMe pages in Arvin's signed-in Chrome first (item 13; it stops if a challenge shows). Import by file download, never a lookup tool.
+- **B2 Florida.** Source check done read-only in Arvin's Chrome (`chat-summaries/liquor-license-approval/2026-12-22-0104-ET-liquor-license-approval-florida-dbpr-check.md`; no challenge appeared):
+  - DBPR ABT Public Records page: free CSV extracts ("ASCII text, quote/comma delimited"): all licensees, Distributors/Importers/Exporters/Manufacturers (profession 4005), Retail Alcoholic Beverage (4006), a Daily Activity file, and others. Files dated 12/21/2026 on the day checked.
+  - Published layout (26 columns): owner/primary name, DBA, series/rank and class modifier, mailing and location address with ZIP and county **code**, licence number, primary and secondary status codes, **Original Issue Date**, effective and expiration dates. **No phone or email.**
+  - "New in 30 days": yes, by Original Issue Date (current-status codes only).
+  - Terms: none beyond the ch. 119 public-records disclaimer; no reuse limit stated.
+  - Cadence: DBPR's pages disagree ("updated every morning" vs "refreshed weekly"); the importer records each file's own updated date as "as of".
+  - **Not checked:** CSV contents (column order, whether applicants appear, giving a Pending page); Daily Activity columns; `license_types.pdf` (series/class → category); the county-code list; whether a transfer keeps the Original Issue Date.
+  - **Main build risk, not checked:** whether a server-side fetch of `/sto/file_download/extracts/*.csv` passes Cloudflare (earlier automated reads were challenged). **First task of the B2 slice:** one read-only fetch check from the build environment and from the VPS. If challenged, stop: Arvin decides another way to get the files. Never bypass the check.
+  - Shape: daily HTTP download of the 4005 and 4006 extracts into the generic per-state importer (no SODA); map county codes to names; map series/class to categories from `license_types.pdf`.
 - **B3 New Jersey,** labelled "monthly". Only `.xlsx` listings on the Licensing Reports page and a lookup tool; retail licences are issued by municipalities. "New in 30 days" only by comparing snapshots, unless the listing carries an issue date (not checked).
 - No scraping where a state's terms forbid it, and no getting past bot checks.
 
@@ -149,6 +172,8 @@ Source: [TABC license and permit descriptions](https://www.tabc.texas.gov/licens
   - **No reuse of DOX's Apollo key** (Apollo's standard terms: "internal business use only"). The plan compares the client's own provider accounts, an Apollo Custom plan or written OK, and a business-data licence that allows display (e.g. Data Axle).
   - **Business main lines first;** owner cell phones only after the client confirms in writing that it handles DNC scrubbing and consent.
   - **On demand, per lead, audit-logged, with a monthly cap Arvin sets;** never bulk enrichment.
+- **Where it shows:** the "Contacts" and "What they do" sections of the lead detail view (Phase A table above), filled on demand per lead. Deshorn asked again on 2026-12-22 (P6). Whether the lead writes this plan now is Arvin's call (asked by the command center).
+- Florida note (research, not checked): DBPR's site says email addresses sent to DBPR are public records; whether ABT holds licensee emails a ch. 119 request would release is not checked. Not in the published extracts.
 - DOX's enrichment code is a pattern to learn from (Apollo match, Hunter and Snov by domain, caches and cooldowns), not an account to share. A paid API is a new vendor and a dependency ask; keys are secrets Arvin creates.
 
 ### Out of scope until a later yes
