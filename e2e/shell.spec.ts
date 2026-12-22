@@ -74,7 +74,7 @@ test("first sign-in requires TOTP enrollment before the shell", async ({ page })
   await page.getByLabel("6-digit code from the app").fill(totp(admin.secret));
   await page.getByRole("button", { name: "Turn on two-factor" }).click();
 
-  await expect(page.getByRole("heading", { name: "New approvals" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "New approvals" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
@@ -91,7 +91,7 @@ test("an enrolled admin signs in with a TOTP code and reaches the target", async
   await page.getByLabel("Code").fill(totp(admin.secret));
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/pending$/);
-  await expect(page.getByRole("heading", { name: "Pending applications" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Pending applications" })).toBeVisible();
   signedIn = await page.context().storageState();
 });
 
