@@ -38,6 +38,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v5
+      - name: Staging deploy script (stubbed docker and curl)
+        run: bash deploy/staging/test/deploy.test.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:

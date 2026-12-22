@@ -1,0 +1,59 @@
+# Liquor License staging stack on the shared VPS (docs/DEPLOYMENT.md).
+# Lives in /var/www/liquor-license-staging next to an owner-only .env made on the server.
+# APP_IMAGE and TOOLS_IMAGE are set by liquor-staging-deploy to images pinned by digest;
+# nothing here builds, and the images carry no secrets.
+name: liquor-staging
+
+services:
+  db:
+    image: postgres:16
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Internal network only and no published port: unreachable from outside the stack.
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    image: ${TOOLS_IMAGE:?set by liquor-staging-deploy}
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    env_file: .env
+    networks: [backend]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  import:
+    image: ${TOOLS_IMAGE:?set by liquor-staging-deploy}
+    command: ["node", "scripts/import-tabc.ts"]
+    env_file: .env
+    # Outbound HTTPS to data.texas.gov needs the default network as well.
+    networks: [backend, default]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    image: ${APP_IMAGE:?set by liquor-staging-deploy}
+    env_file: .env
+    ports:
+      - "127.0.0.1:3110:3000"
+    networks: [backend, default]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  pgdata:
