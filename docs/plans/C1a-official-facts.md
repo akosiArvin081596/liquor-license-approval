@@ -1,6 +1,6 @@
 # C1a · official business facts · plan file (NORMAL)
 
-- Status: **draft, waiting on Arvin's yes** to Q1–Q4 and Q6 (through the command center). No code until then. **Q5 answered by the lead, 2026-12-22: yes, with five conditions** (§ 11 Q5), now folded into §§ 4, 5, 6 and 7.
+- Status: **approved 2026-12-22.** Arvin, in the command center: "Yes to all nine", answering a list that carried Q1–Q4 and Q6 as recommended; relayed by the command center the same day. Q2 covers the § 10 set only; anything beyond it goes back through the command center, and only counts and key formats are reported, never a full permit or taxpayer number from live data. **Q5 answered by the lead, 2026-12-22: yes, with five conditions** (§ 11 Q5), folded into §§ 4, 5, 6 and 7.
 - Personal data: **no C1a column holds a person's name, address, phone or email.** The tables hold permit numbers, entity taxpayer numbers (never one starting with `1`, A4), SOS file numbers, codes, dates and receipt totals. Sole owners' receipts are stored by permit number only, with no taxpayer number. So the tier stays NORMAL.
 - Written: 2026-12-22 by the C1a writer session, on branch `feat/c1a-official-facts`.
 - Tier: **NORMAL**. It adds public, non-personal business facts and a read-only section. No money handling, permissions or contact data. Officer names are C1b (HIGH), not here.
@@ -31,6 +31,21 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
   - the exact field names in either dataset beyond `tabc_permit_number`. I expect `naix-2893` to have a `taxpayer_number`, a per-month obligation end date and a `total_receipts` field, and `9cir-efmm` to key on `taxpayer_number`. This comes from memory of the published layouts, not a check;
   - the **format of `tabc_permit_number`**: whether it is the licence type plus TABC's number (for example `MB` + `license_id`), or the number alone;
   - how many rows one month holds (my estimate: about 3.9M rows over the dataset's span, so tens of thousands a month).
+
+**The approved live check** (Q2; run 2026-12-22 about 09:30 ET, no token, no rows; counts and key shapes only):
+- **`naix-2893` metadata:** rows updated 2026-12-19T09:34:54Z; licence null. Fields used: `taxpayer_number` (text), `tabc_permit_number` (text), `obligation_end_date_yyyymmdd` (calendar_date), `liquor_receipts`, `wine_receipts`, `beer_receipts`, `cover_charge_receipts`, `total_receipts` (number). It also has taxpayer and location names and addresses, which C1a does not select.
+- **`9cir-efmm` metadata:** rows updated 2026-12-19T08:59:25Z; "Public Domain". Fields used: `taxpayer_number`, `taxpayer_organizational_type`, `secretary_of_state_sos_or_coa_file_number`, `sos_charter_date`, `sos_status_code`, `sos_status_date`, and the NAICS code, whose field name is **`_621111`** (display name "NAICS Code"; the header looks like it was taken from a data value). Code meanings are in a "record layout" the metadata points to (not checked).
+- **`9cir-efmm` size:** 3,579,156 rows. This confirms fetching by taxpayer number in batches, never the whole set.
+- **`naix-2893` months:** the newest obligation month (2026-12-31) has 60 rows and 2026-11-30 has 13,576, because filings are still arriving. 2026-10-31 back to 2026-07-31 each have about 22,500–22,900. So a 3-month window from the newest month holds about 36,500 rows and always includes one complete month.
+- **Permit prefixes in 2026-10 (22,879 rows):** `MB` 19,330; `N…` 1,308; `BG`, `BE` and `P` 0; starting with a digit 5. About 2,200 rows fall outside these prefixes (not checked). So mixed-beverage receipts come from MB and N-family permits, as expected.
+- **Permit number shape:** two letters plus 6 digits (for example `TB` + 6), plus a few event-style permits (a 4-digit year, letters, digits).
+- **Taxpayer numbers starting with `1`, 2026-10:** 5,387 of 22,879 rows (about 24%). These are never stored or queried (A4).
+- **`7hf9-qc9f` `license_id`:** 9 digits, from about 100 million to about 200 million.
+- **`7hf9-qc9f` metadata:** no taxpayer-number field. It has a **`legacy_clp`** text field, which C0 doesn't store, and a `master_file_id` number field.
+- **TABC docs** ([AIMS FAQs](https://tabc.texas.gov/faqs/alcohol-industry-management-system-aims-faqs/), [public roster record layout](https://www.tabc.texas.gov/static/sites/default/files/2020-08/public-roster-record-layout.pdf), [excise tax guide](https://www.tabc.texas.gov/static/sites/default/files/2022-01/w-x-excise-guide.pdf); found by web search 2026-12-22, not opened):
+  - in 2021 AIMS gave every licence a new number of up to 9 digits;
+  - the legacy number was the two-letter type plus up to 7 digits.
+- **A1 is therefore not confirmed and probably wrong.** `licenseType + licenseId` would give two letters plus 9 digits, while `naix-2893` permit numbers are two letters plus about 6 digits. The likely key is `legacy_clp`, and possibly `license_id` for licences issued after AIMS. Settling it needs calls beyond the approved set; I have asked the command center (§ 12).
 
 **What this means for the join** (inference from the facts above):
 - The only exact key from a TABC licence into Comptroller data is the **permit number into `naix-2893`**. That row's taxpayer number then keys into `9cir-efmm`.
@@ -187,6 +202,19 @@ About 14 requests to data.texas.gov. They return field lists, counts and two key
 5. **For the lead: may the schema amendment (two `ImportDataset` values, two new tables) be PR 1's first commit, for the lead to review there, instead of a separate lead PR?** Recommend **yes**. It is additive and has a tested `down.sql`, and `docs/TASKS.md` expects the amendment for C1a.
    - **Answered by the lead, 2026-12-22: yes**, on five conditions: (1) a commit of its own, holding only the schema, the migration with `down.sql`, `IMPORT_DATASETS` and their tests, with the SHA sent to the lead for review as a contract change; (2) additive only: new enum values and tables, no change to existing columns or models or the `AuditLog` trigger; (3) the new tables follow `License`'s pattern (`lastSeenAt`, `removedFromSourceAt`, the `ImportRun` link), and the plan says whether any column holds personal data (it doesn't; see the header); (4) `has_table_privilege` checks for the new tables in `grants.test.sh`, with `grants.sql` unchanged; (5) the CI drift check (L8) passes.
 6. **Run the Comptroller imports in the existing daily run (`scripts/import-tabc.ts`, after TABC), with no deploy change?** Recommend **yes**. A separate script would need a change to the D1 deploy files.
+
+**Raised after the live check (2026-12-22), waiting on answers:**
+
+7. **For Arvin: may I make a second read-only set of calls to settle the join key?** Recommend **yes**. It is about 25 requests, with no token and no names, addresses or receipt figures:
+   - E1: on `7hf9-qc9f`, the `count(*)` where `legacy_clp` is not null, the `count(*)` where it starts with `MB`, and the shape of `min`/`max(legacy_clp)`.
+   - E2: on `naix-2893`, 2026-10, the `count(*)` where `tabc_permit_number` is `MB` plus 9 characters. This tests whether licences issued after AIMS appear under their 9-digit number.
+   - E3: an identifier-only match test.
+     - Fetch only `tabc_permit_number` for the 3-month window from `naix-2893` (about 36,500 identifiers), and only `license_type`, `license_id`, `legacy_clp` and `original_issue_date` for the MB and N-family licences in `7hf9-qc9f`.
+     - Compare them in memory in one process, and print only the counts matched by each candidate key, overall and for licences first issued in the last 30 and 90 days.
+     - Nothing is written to disk, and no identifier is printed.
+
+   Without this set, C1a would ship a key that may match almost nothing.
+8. **For the lead: may C1a add one nullable column, `License.legacyClp String?`, filled by T2's import from `legacy_clp`?** Recommend **yes**, if E1–E3 show it is the key. It touches an existing model, which Q5 condition 2 rules out, so it needs the lead's OK. It also touches T2's `map.ts` and `datasets.ts` (one field each). The alternative, which keeps `License` unchanged, is a separate key table filled by the Comptroller import's own `7hf9-qc9f` fetch. It costs about 100 more lines and a second fetch of TABC data.
 
 ## 12. Not checked
 - The field names of `naix-2893` and `9cir-efmm` beyond `tabc_permit_number`; the permit-number format; the size of a month in `naix-2893`; the row count of `9cir-efmm` (all answered by Q2).
