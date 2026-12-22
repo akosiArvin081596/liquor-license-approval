@@ -3,15 +3,18 @@
 # APP_IMAGE and TOOLS_IMAGE are set by liquor-staging-deploy to images pinned by digest;
 # nothing here builds, and the images carry no secrets.
 # Two database roles (D1 plan § 14, L4): migrate connects as the owner, liquor_migrate, via
-# MIGRATE_DATABASE_URL; app and import connect as liquor_app via DATABASE_URL. Those three
-# services list their variables instead of reading the whole .env, so the owner's URL
-# reaches only migrate. Values come from .env by interpolation; a new variable goes here too.
+# MIGRATE_DATABASE_URL; app and import connect as liquor_app via DATABASE_URL. Every service
+# lists its variables instead of reading the whole .env, so the owner's URL reaches only
+# migrate. Values come from .env by interpolation; a new variable goes here too.
 name: liquor-staging
 
 services:
   db:
     image: postgres:16
-    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     # Internal network only and no published port: unreachable from outside the stack.

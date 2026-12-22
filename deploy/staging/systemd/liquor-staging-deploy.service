@@ -11,6 +11,8 @@ User=liquor
 Group=liquor
 WorkingDirectory=/var/www/liquor-license-staging
 ExecStart=/usr/local/bin/liquor-staging-deploy deploy
+# A hung pull would otherwise hold the lock, and later runs would skip as if all were well.
+TimeoutStartSec=15min
 # The docker group is root-equivalent, so the boundary is this reviewed script, not sandboxing.
 NoNewPrivileges=true
 PrivateTmp=true
