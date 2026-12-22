@@ -3,7 +3,7 @@
 #   1. create-roles.sh stops before any docker call when either password is missing (L-A);
 #   2. create-roles.sql turns statement logging off before any password, runs twice without
 #      error, and leaves both roles able to log in and liquor_migrate owning the database (L-B);
-#   3. the import service carries a 1536 MB memory limit (L-C).
+#   3. the import service carries a 1536 MB memory limit (L-C) and a 1024 MB Node heap.
 # Part 1 stubs docker. Part 2 needs DATABASE_URL on localhost as a role that can CREATE ROLE and
 # CREATE DATABASE (the CI service user, or the local container's); it creates the made-up roles
 # liquor_app and liquor_migrate and the scratch database ci_roles, and drops all three at the end.
@@ -120,13 +120,17 @@ for pair in "liquor_app:$APP_PW" "liquor_migrate:$MIGRATE_PW"; do
   fi
 done
 
-# ---- 3. The import memory limit ----
+# ---- 3. The import memory limit and its Node heap ----
 if command -v docker >/dev/null; then
-  limit="$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=d \
+  import_json="$(env -i PATH="$PATH" HOME="${HOME:-/tmp}" POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=d \
     DATABASE_URL=x MIGRATE_DATABASE_URL=y BETTER_AUTH_SECRET=s BETTER_AUTH_URL=z APP_IMAGE=a TOOLS_IMAGE=t \
     docker compose -f "$STAGING/docker-compose.yml" --env-file /dev/null config --format json |
-    jq -r '.services.import.mem_limit')"
+    jq -c '.services.import')"
+  limit="$(jq -r '.mem_limit' <<<"$import_json")"
   [ "$limit" = "1610612736" ] || fail "compose: import mem_limit should be 1536m (1610612736 bytes), got: $limit"
+  node_options="$(jq -r '.environment.NODE_OPTIONS' <<<"$import_json")"
+  [ "$node_options" = "--max-old-space-size=1024" ] ||
+    fail "compose: import NODE_OPTIONS should pin the heap at 1024 MB, got: $node_options"
 else
   fail "compose: docker is required to read the import memory limit"
 fi
