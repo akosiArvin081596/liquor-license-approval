@@ -1,6 +1,7 @@
 # C1a · official business facts · plan file (NORMAL)
 
-- Status: **draft, waiting on Arvin's yes** (through the command center). No code until then.
+- Status: **draft, waiting on Arvin's yes** to Q1–Q4 and Q6 (through the command center). No code until then. **Q5 answered by the lead, 2026-12-22: yes, with five conditions** (§ 11 Q5), now folded into §§ 4, 5, 6 and 7.
+- Personal data: **no C1a column holds a person's name, address, phone or email.** The tables hold permit numbers, entity taxpayer numbers (never one starting with `1`, A4), SOS file numbers, codes, dates and receipt totals. Sole owners' receipts are stored by permit number only, with no taxpayer number. So the tier stays NORMAL.
 - Written: 2026-12-22 by the C1a writer session, on branch `feat/c1a-official-facts`.
 - Tier: **NORMAL**. It adds public, non-personal business facts and a read-only section. No money handling, permissions or contact data. Officer names are C1b (HIGH), not here.
 - Model: Opus 5.5 · high.
@@ -73,8 +74,8 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 | `naix-2893` volume | (a) `$where` on the obligation month: the latest **3 months** statewide, paged; (b) `$where tabc_permit_number IN (...)` in batches from our licences; (c) the whole set | **(a)** | (a) is a few requests, fully count-checked like T2. (b) needs thousands of long URLs. (c) is 3.9M rows. Only rows whose permit matches a `License` are stored |
 | `9cir-efmm` volume | (a) `$where taxpayer_number IN (...)`, 100 numbers per request, for the distinct taxpayer numbers C1a just stored; (b) the whole set | **(a)** | Its size isn't checked and (a) fetches only what joins. A number not returned just means "not an active franchise taxpayer" |
 | Fields stored | (a) only what the section shows plus the join keys; (b) everything | **(a)** | Data minimisation. No taxpayer or location name or address is stored: TABC already gives the trade name, owner and address. Taxpayer numbers are stored for the join and **never shown** |
-| Write strategy | (a) fetch the whole window and validate it, then replace the table's rows in **one transaction**; (b) write page by page | **(a)** | Same as T2: a failed or partial fetch writes nothing, and the last good data stays |
-| Shrink guard | (a) fail when a run would cut the stored rows by more than half; (b) none | **(a)** | A truncated but self-consistent source would otherwise empty the section for most leads. The same `--allow-mass-removal` flag overrides it |
+| Write strategy | (a) fetch the whole window and validate it, then, in **one transaction**, insert, update, restore and mark removed by key, the way T2 does (`lastSeenAt`, `removedFromSourceAt`); (b) write page by page | **(a)** | Same as T2: a failed or partial fetch writes nothing, and the last good data stays. Rows are never deleted: a row missing from a complete fetch (aged out of the window, or no longer an active franchise taxpayer) gets `removedFromSourceAt` (the lead, Q5 condition 3) |
+| Mass-removal guard | (a) fail when a run would newly mark more than half of the active rows removed; (b) none | **(a)** | A truncated but self-consistent source would otherwise empty the section for most leads. The same `--allow-mass-removal` flag overrides it |
 | Run record | (a) reuse `ImportRun` with two new `ImportDataset` values; (b) a new run table | **(a)**, Q5 | "As of" then works the same way through `getSourceAsOf`. It needs an enum change in `schema.prisma` and `src/lib/domain.ts` (`domain.enums.test.ts` keeps them equal) |
 | Daily run | (a) add `mixed_beverage` and `franchise` to `scripts/import-tabc.ts`'s dataset names, so the default run does licences, pending, mixed beverage, then franchise; (b) a new `scripts/import-comptroller.ts` plus a deploy change to call it | **(a)**, Q6 | No change to `deploy/staging/**`, and the existing timer covers it. Each dataset is still its own run: one failing doesn't undo another. Mixed beverage runs after licences (it keeps only matched permits); franchise runs after mixed beverage (it uses its taxpayer numbers) |
 | Section data | (a) an async server section that runs its own query; (b) add fields to `LeadDetailData` | **(a)** | `types.ts:3` says Phase C adds sections, not fields. The two pages don't change |
@@ -90,12 +91,14 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
   - `permitNumber String`, `taxpayerNumber String?` (null when it starts with `1`, A4);
   - `obligationMonth DateTime @db.Date` (the month's end date);
   - `liquorReceipts`, `wineReceipts`, `beerReceipts`, `coverChargeReceipts`, `totalReceipts`: `Decimal @db.Decimal(14, 2)`;
-  - `lastImportRunId String?` with `onDelete: SetNull`, `createdAt`;
-  - `@@unique([permitNumber, obligationMonth])`, `@@index([taxpayerNumber])`.
+  - the bookkeeping columns `License` has, with the same types and defaults: `firstSeenAt`, `lastSeenAt`, `removedFromSourceAt DateTime?`, `lastImportRunId String?` with the `ImportRun` relation (`onDelete: SetNull`), `createdAt`, `updatedAt`. `ImportRun` gets the two back-relation lists;
+  - `@@unique([permitNumber, obligationMonth])` (the source key), `@@index([taxpayerNumber])`.
 - `model FranchiseTaxpayer`:
   - `id`, `taxpayerNumber String @unique`;
   - `organizationType String?`, `sosFileNumber String?`, `sosCharterDate DateTime? @db.Date`, `sosStatusCode String?`, `sosStatusDate DateTime? @db.Date`, `naicsCode String?`;
-  - `lastImportRunId String?` with `onDelete: SetNull`, `createdAt`.
+  - the same bookkeeping columns as `License` (`firstSeenAt`, `lastSeenAt`, `removedFromSourceAt`, `lastImportRunId` with the `ImportRun` relation, `createdAt`, `updatedAt`).
+- Additive only (Q5 condition 2): no existing column, model, index or the `AuditLog` trigger changes. The only edits to existing models are the two new back-relation lists on `ImportRun`, which add no column.
+- The read-side queries use only rows where `removedFromSourceAt` is null, as the TABC pages do.
 - No foreign key to `License`: the join is computed at read time on the permit key, so TABC and Comptroller imports stay independent.
 - `down.sql`: drop both tables, delete `ImportRun` rows of the two new datasets, then recreate `ImportDataset` with its two original values. Tested locally: up, down, up.
 
@@ -103,8 +106,8 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 - `map.ts`: a zod schema and mapper per dataset. Numbers arrive as strings; dates use T2's `toDate`. The permit key is built by one function, `permitKeyForLicense(licenseType, licenseId)`, used by both the import and the detail query (A1).
 - `datasets.ts`: the SODA ids, the `$select` lists (only stored fields), the order keys and the window.
 - `run.ts`:
-  - `runMixedBeverageImport`: create the `ImportRun`, read `rowsUpdatedAt`, find the latest obligation month and take the 3-month window, `count(*)` with the window's `$where`, page through it (10,000 rows, ordered by permit and month), validate every row, require fetched = count, re-read `rowsUpdatedAt`, keep rows whose permit key matches a `License` still in the source, then replace the table's rows in one transaction under an advisory lock, with the shrink guard.
-  - `runFranchiseImport`: create the run, read `rowsUpdatedAt`, take the distinct non-null taxpayer numbers from `MixedBeverageReceipt`, query them 100 at a time with `IN (...)` (each batch paged until short), validate, re-read `rowsUpdatedAt`, then replace in one transaction under the lock, with the shrink guard.
+  - `runMixedBeverageImport`: create the `ImportRun`, read `rowsUpdatedAt`, find the latest obligation month and take the 3-month window, `count(*)` with the window's `$where`, page through it (10,000 rows, ordered by permit and month), validate every row, require fetched = count, re-read `rowsUpdatedAt`, keep rows whose permit key matches a `License` still in the source, then apply the changes by key in one transaction under an advisory lock (insert, update, restore, mark removed), with the mass-removal guard.
+  - `runFranchiseImport`: create the run, read `rowsUpdatedAt`, take the distinct non-null taxpayer numbers from active `MixedBeverageReceipt` rows, query them 100 at a time with `IN (...)` (each batch paged until short), validate, re-read `rowsUpdatedAt`, then apply the changes by key in one transaction under the lock, with the mass-removal guard.
   - On any error: the run is `failed` with a safe message (T2's `safeErrorMessage`), and no data rows change.
 - `src/server/import/soda.ts`: an optional `where` on `fetchCount` and `fetchPage`. Without it, requests are byte-for-byte as today.
 - `scripts/import-tabc.ts`: two more dataset names. The default runs all four in order. Output stays counts only.
@@ -121,7 +124,8 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 1. If Q2 is approved: the live check (§ 11 Q2), once, before any code. It fixes the field names, the permit format and the window size. Only counts and field names go in my report and the PR.
 2. Create my local database `llapp_c1a` on the shared Postgres at `127.0.0.1:55433`, passing `DATABASE_URL` on the command line. I don't start or stop containers, and I don't touch anyone else's database.
 3. **PR 1 (this PR): schema, import and tests.**
-   - Commit 1, the contract part (Q5): the schema, the migration and `down.sql`, `domain.ts`, and the grants-test lines.
+   - Commit 1, the contract commit (Q5 condition 1), and nothing else in it: `prisma/schema.prisma`, the new migration folder with `down.sql`, `IMPORT_DATASETS` in `src/lib/domain.ts`, and their tests (`domain.enums.test.ts` already checks the enum; a schema test for the new tables' columns). I send the lead its SHA for review as a contract change. The CI drift check (`.github/workflows/ci.yml:53-59`, L8) must pass.
+   - Commit 1b: the `has_table_privilege` checks for the new tables in `deploy/staging/test/grants.test.sh`. `grants.sql` stays unchanged (Q5 condition 4).
    - Commit 2: `soda.ts` `where` with its tests.
    - Commit 3: `comptroller/map.ts`, `datasets.ts`, `run.ts` with their tests.
    - Commit 4: `scripts/import-tabc.ts` dataset names.
@@ -134,7 +138,7 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
 ## 7. Verification (tests fail on `main` first: the modules and tables don't exist there)
 All rows are made up, with unique made-up keys (for example permit `MB9990001`, taxpayer `39990000001`). No network: `fetch` is a fake.
 
-**Test database rule (the lead):** files run one at a time; each DB test creates its own rows with unique made-up keys, asserts only on them, and cleans up. No test clears `License`, `PendingApplication` or `ImportRun`. The C1a import replaces rows only in its own two tables, which no other test uses.
+**Test database rule (the lead):** files run one at a time; each DB test creates its own rows with unique made-up keys, asserts only on them, and cleans up. No test clears `License`, `PendingApplication` or `ImportRun`. The C1a import writes only its own two tables, which no other test uses, and its tests delete only the rows they created.
 
 - `comptroller/map.test.ts`: the permit key (`MB` + `123` gives `MB123`; codes trimmed and upper-cased); money strings to two-decimal values; dates on the same calendar day; a taxpayer number starting with `1` maps to null; a missing permit fails validation.
 - `soda.test.ts` (added cases): `$where` is sent on count and page when given, and not sent when not.
@@ -143,10 +147,12 @@ All rows are made up, with unique made-up keys (for example permit `MB9990001`, 
   - the latest month per permit is the one the detail query reads;
   - **a failed page leaves the tables untouched and the run `failed`** (page 2 returns 500 four times), and the error has no permit or taxpayer number in it;
   - a count mismatch, or `rowsUpdatedAt` moving, fails the same way;
-  - the shrink guard fails a run that would cut rows by more than half, and the override passes it;
+  - a row that ages out of the window gets `removedFromSourceAt` and is not deleted; when it returns, it is cleared;
+  - a re-run on the same fixtures writes nothing (every row unchanged, `updatedAt` unchanged);
+  - the mass-removal guard fails a run that would newly mark more than half of the active rows removed, and the override passes it;
   - franchise: numbers are sent in `IN (...)` batches of 100; numbers starting with `1` are never sent; a re-run on the same fixtures leaves the same rows.
 - `src/server/leads/official-facts.test.ts` (PR 2, DB): a matched licence returns its facts and "as of"; an unmatched licence returns null; a pending application returns null; a licence removed from the source returns null.
-- `deploy/staging/test/grants.test.sh`: `liquor_app` may select, insert, update and delete on `"MixedBeverageReceipt"` and `"FranchiseTaxpayer"`.
+- `deploy/staging/test/grants.test.sh`: `has_table_privilege` checks that `liquor_app` holds SELECT, INSERT, UPDATE and DELETE on `"MixedBeverageReceipt"` and `"FranchiseTaxpayer"` after `grants.sql` runs. `grants.sql` itself is unchanged.
 - **Failing-first evidence** (PR body; broken locally, never committed): build the key from `licenseId` alone (the match test fails); write page by page (the failed-page test fails); drop the `1` filter (the taxpayer test fails).
 - **Visual check** (PR 2): a matched and an unmatched licence and a pending application, at 1280 and 390 px, on local made-up data. The PR names the pages looked at.
 
@@ -179,6 +185,7 @@ About 14 requests to data.texas.gov. They return field lists, counts and two key
 3. **Exact keys only in C1a (permit, then taxpayer number), with no name matching?** Recommend **yes**. Package stores, distributors and beer-and-wine-only leads will then show "No public record found". A name match can be a later slice once staging counts show the gap.
 4. **Two PRs: (1) schema, import and tests; (2) the detail-view section?** Recommend **yes**. PR 1 is at the top of the 200–400-line guide; the lead may ask to split the franchise import off too.
 5. **For the lead: may the schema amendment (two `ImportDataset` values, two new tables) be PR 1's first commit, for the lead to review there, instead of a separate lead PR?** Recommend **yes**. It is additive and has a tested `down.sql`, and `docs/TASKS.md` expects the amendment for C1a.
+   - **Answered by the lead, 2026-12-22: yes**, on five conditions: (1) a commit of its own, holding only the schema, the migration with `down.sql`, `IMPORT_DATASETS` and their tests, with the SHA sent to the lead for review as a contract change; (2) additive only: new enum values and tables, no change to existing columns or models or the `AuditLog` trigger; (3) the new tables follow `License`'s pattern (`lastSeenAt`, `removedFromSourceAt`, the `ImportRun` link), and the plan says whether any column holds personal data (it doesn't; see the header); (4) `has_table_privilege` checks for the new tables in `grants.test.sh`, with `grants.sql` unchanged; (5) the CI drift check (L8) passes.
 6. **Run the Comptroller imports in the existing daily run (`scripts/import-tabc.ts`, after TABC), with no deploy change?** Recommend **yes**. A separate script would need a change to the D1 deploy files.
 
 ## 12. Not checked
