@@ -164,7 +164,7 @@ All fixtures are made up and live in the test files. There is no network: `fetch
   - 400 isn't retried;
   - a non-JSON body fails;
   - the error text holds no body content.
-- `src/server/import/run.test.ts` (DB). It clears the three lead tables first, and puts the made-up seed back in `afterAll`, so later steps see the seeded state.
+- `src/server/import/run.test.ts` (DB). It clears only `License`, `PendingApplication` and `ImportRun` first, and puts the made-up seed back in `afterAll`, so later steps see the seeded state. It never touches `AuditLog` or the auth tables, and no other test file clears or restores tables (the lead's ask, 2026-12-22).
   - **New vs renewal:** after an import, a "new in 30 days" query (`originalIssueDate >= today − 30`) returns the new row and not the renewal (old original, current issued last week). A mapping that fills `originalIssueDate` from `current_issued_date` fails this case.
   - First import: the counts match the fixtures, and the categories are stored.
   - **A re-run on the same fixtures writes nothing:** `rowsUnchanged` equals all rows, inserted, updated and removed are 0, and every row's `updatedAt` is unchanged.
