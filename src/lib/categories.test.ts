@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { categorize } from "@/lib/categories";
+import {
+  BAR_CODES,
+  categorize,
+  DISTRIBUTOR_CODES,
+  licenseTypeLabel,
+  PACKAGE_STORE_CODES,
+  RESTAURANT_BASE_CODES,
+} from "@/lib/categories";
 
 // One case per mapping rule in docs/PLAN.md § 2 (T2 plan § 7).
 describe("categorize", () => {
@@ -48,5 +55,22 @@ describe("categorize", () => {
   it("codes are trimmed and upper-cased first", () => {
     expect(categorize({ licenseType: " mb ", foodAndBeverage: true })).toBe("restaurant");
     expect(categorize({ licenseType: "bq" })).toBe("package_store");
+  });
+});
+
+describe("licenseTypeLabel", () => {
+  it("every code that sets a category has TABC's name", () => {
+    const codes = [...DISTRIBUTOR_CODES, ...RESTAURANT_BASE_CODES, ...BAR_CODES, ...PACKAGE_STORE_CODES];
+    expect(codes.filter((code) => licenseTypeLabel(code) === null)).toEqual([]);
+  });
+
+  it("trims and upper-cases the code, the same as categorize", () => {
+    expect(licenseTypeLabel(" mb ")).toBe("Mixed Beverage Permit");
+  });
+
+  it("an unknown or empty code has no label", () => {
+    expect(licenseTypeLabel("ZZ")).toBeNull();
+    expect(licenseTypeLabel("")).toBeNull();
+    expect(licenseTypeLabel(null)).toBeNull();
   });
 });

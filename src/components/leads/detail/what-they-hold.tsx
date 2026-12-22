@@ -1,6 +1,5 @@
+import { licenseTypeLabel } from "@/lib/categories";
 import { LEAD_CATEGORY_LABELS } from "@/lib/domain";
-
-import { licenseTypeLabel } from "../license-type-labels";
 
 import { DetailSection, orNotGiven, type Field } from "./section";
 import type { LeadDetailData } from "./types";
