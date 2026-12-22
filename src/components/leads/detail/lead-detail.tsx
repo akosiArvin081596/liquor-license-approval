@@ -7,6 +7,7 @@ import { isInWindow, newWindow } from "@/server/leads/window";
 
 import { formatCalendarDate } from "../format";
 
+import { OfficialFactsSection } from "./official-facts";
 import { SourceSection } from "./source";
 import type { LeadDetailData } from "./types";
 import { WhatTheyHoldSection } from "./what-they-hold";
@@ -25,6 +26,8 @@ const SECTIONS: { key: string; Section: (props: { lead: LeadDetailData }) => Rea
   { key: "when", Section: WhenSection },
   { key: "where", Section: WhereSection },
   { key: "source", Section: SourceSection },
+  // Phase C, C1a (docs/plans/C1a-official-facts.md): loads its own Comptroller data.
+  { key: "official-facts", Section: OfficialFactsSection },
 ];
 
 function HeaderBadges({ lead }: { lead: LeadDetailData }) {

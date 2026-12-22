@@ -21,7 +21,7 @@ const DATASETS = {
   },
 } as const;
 
-function OutLink({ href, children }: { href: string; children: React.ReactNode }) {
+export function OutLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a
       href={href}
