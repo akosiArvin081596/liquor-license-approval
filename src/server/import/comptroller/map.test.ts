@@ -22,6 +22,11 @@ describe("Comptroller mapping", () => {
   it("builds the permit key from the licence type and TABC's license_id", () => {
     expect(permitKeyForLicense("MB", "912345678")).toBe("MB912345678");
     expect(permitKeyForLicense(" nb ", " 200000001 ")).toBe("NB200000001");
+    // Both sides of the join use the same spelling, whatever the id holds.
+    expect(permitKeyForLicense("MB", "seed-L05")).toBe("MBSEED-L05");
+    expect(receiptsDataset.parse(receipt({ tabc_permit_number: "MBseed-L05" }))).toMatchObject({
+      fields: { permitNumber: "MBSEED-L05" },
+    });
   });
 
   it("keeps entity taxpayer numbers and drops ones that start with 1 or are malformed", () => {

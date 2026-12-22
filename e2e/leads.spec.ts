@@ -4,6 +4,7 @@ import { expect, test, type Browser, type BrowserContextOptions, type Page } fro
 
 import { auth } from "../src/lib/auth.ts";
 import { prisma } from "../src/lib/db.ts";
+import { permitKeyForLicense } from "../src/server/import/comptroller/map.ts";
 import { TEXAS_TIME_ZONE } from "../src/server/leads/window.ts";
 import { secretFromTotpUri, totp } from "../test/totp.ts";
 import { createLeadFixtures, FIXTURE_STREET, removeLeadFixtures, type LeadFixtures } from "./fixtures/leads.ts";
@@ -239,6 +240,41 @@ test("a row opens its licence detail view, with the Phase A sections and no cont
   await page.getByRole("link", { name: "Back to results" }).click();
   await expect(page).toHaveURL(new RegExp(`${listUrl.replace(/[?]/g, "\\?")}$`));
   await context.close();
+});
+
+test("the detail view shows Comptroller facts for a matched licence and none for others (C1a)", async ({ browser }) => {
+  const bar = fx.licenses.barMontgomery;
+  // Made-up Comptroller rows for this run's MB fixture only, removed again below.
+  const permitNumber = permitKeyForLicense(bar.licenseType, bar.key!);
+  const taxpayerNumber = `3${String(Date.now()).slice(-10)}`;
+  await prisma.mixedBeverageReceipt.create({
+    data: { permitNumber, taxpayerNumber, obligationMonth: new Date(Date.UTC(2026, 9, 31)), totalReceipts: "48210.5", liquorReceipts: "30000" },
+  });
+  await prisma.franchiseTaxpayer.create({
+    data: { taxpayerNumber, organizationType: "CL", sosFileNumber: "0800000077", naicsCode: "722410" },
+  });
+  try {
+    for (const width of [1280, 390]) {
+      const { context, page } = await signedInPage(browser, width);
+      await page.goto(`/search/license/${bar.id}`);
+      await expect(page.getByRole("heading", { level: 2, name: "Official business facts" })).toBeVisible();
+      await expect(page.getByText("$48,210.50 in October 2026")).toBeVisible();
+      await expect(page.getByText("0800000077")).toBeVisible();
+      await expect(page.getByText(taxpayerNumber)).toHaveCount(0);
+      await page.screenshot({ path: test.info().outputPath(`c1a-matched-${width}.png`), fullPage: true });
+
+      await page.goto(`/search/license/${fx.licenses.distHarris.id}`);
+      await expect(page.getByText("No public record found.")).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath(`c1a-unmatched-${width}.png`), fullPage: true });
+
+      await page.goto(`/search/application/${fx.pending.pendingDist.id}`);
+      await expect(page.getByText("Pending applications have no permit yet.")).toBeVisible();
+      await context.close();
+    }
+  } finally {
+    await prisma.mixedBeverageReceipt.deleteMany({ where: { permitNumber } });
+    await prisma.franchiseTaxpayer.deleteMany({ where: { taxpayerNumber } });
+  }
 });
 
 test("a pending row opens its application detail view", async ({ browser }) => {

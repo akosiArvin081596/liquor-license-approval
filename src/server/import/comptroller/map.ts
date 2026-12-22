@@ -67,9 +67,10 @@ export type FranchiseFields = {
 
 /** The Comptroller's permit number for a TABC licence: the type code plus license_id (live check E2–E3). */
 export function permitKeyForLicense(licenseType: string, licenseId: string): string {
-  return `${licenseType.trim().toUpperCase()}${licenseId.trim()}`;
+  return normalizePermit(`${licenseType}${licenseId}`);
 }
 
+/** One spelling for both sides of the join: no spaces, upper case. */
 export function normalizePermit(value: string): string {
   return value.replace(/\s+/g, "").toUpperCase();
 }
