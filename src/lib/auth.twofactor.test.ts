@@ -81,7 +81,7 @@ describe("an admin who has not enrolled TOTP cannot use admin endpoints", () => 
     const { cookie } = await enroll(admin.cookie);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).twoFactorEnabled).toBe(true);
     const email = `made-by-enrolled-${randomUUID()}@example.test`;
-    const res = await post("/admin/create-user", { email, password: PASSWORD, name: "N", role: "staff" }, cookie);
+    const res = await post("/admin/create-user", { email, name: "N", role: "staff" }, cookie);
     expect(res.status).toBe(200);
     expect(await prisma.user.count({ where: { email } })).toBe(1);
   });
