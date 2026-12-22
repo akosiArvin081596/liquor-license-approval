@@ -1,0 +1,10 @@
+[Unit]
+Description=Liquor License staging: TABC import daily at 12:00 UTC
+
+[Timer]
+OnCalendar=*-*-* 12:00:00 UTC
+Persistent=true
+Unit=liquor-staging-import.service
+
+[Install]
+WantedBy=timers.target

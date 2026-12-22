@@ -1,0 +1,18 @@
+# Deploys the :staging images when their digest changes (docs/DEPLOYMENT.md).
+[Unit]
+Description=Liquor License staging: deploy :staging when it changes
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=liquor
+Group=liquor
+WorkingDirectory=/var/www/liquor-license-staging
+ExecStart=/usr/local/bin/liquor-staging-deploy deploy
+# A hung pull would otherwise hold the lock, and later runs would skip as if all were well.
+TimeoutStartSec=15min
+# The docker group is root-equivalent, so the boundary is this reviewed script, not sandboxing.
+NoNewPrivileges=true
+PrivateTmp=true
