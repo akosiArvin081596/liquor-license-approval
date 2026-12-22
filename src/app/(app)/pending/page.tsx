@@ -10,7 +10,7 @@ import { prisma } from "@/lib/db";
 import { requirePageUser } from "@/lib/page-guards";
 import { getSourceAsOf } from "@/server/leads/as-of";
 import { pendingCounties, searchPending } from "@/server/leads/pending";
-import { parseLeadSearch, type ListSearch, type RawSearchParams } from "@/server/leads/search-params";
+import { parseLeadSearch, searchHref, type ListSearch, type RawSearchParams } from "@/server/leads/search-params";
 
 export const metadata: Metadata = { title: "Pending applications" };
 
@@ -57,5 +57,5 @@ export default async function PendingPage({ searchParams }: { searchParams: Prom
 
 async function listPending(search: ListSearch) {
   const result = await searchPending(prisma, search);
-  return { ...result, rows: result.rows.map(pendingRow) };
+  return { ...result, rows: result.rows.map((row) => pendingRow(row, searchHref("/pending", { ...search, windowDays: undefined }))) };
 }
