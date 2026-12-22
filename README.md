@@ -41,6 +41,7 @@ FIRST_ADMIN_EMAIL=... FIRST_ADMIN_NAME=... pnpm -s db:first-admin | pbcopy
 | `pnpm build` then `pnpm test:e2e` | Playwright against the standalone build on port 3210 |
 | `pnpm db:migrate` / `pnpm db:deploy` | Create a migration (dev) / apply migrations |
 | `pnpm db:seed` | Made-up local data from `prisma/seed/` |
+| `pnpm import:tabc [--dataset=licenses\|pending] [--allow-mass-removal]` | Daily TABC import from data.texas.gov (both datasets by default). It stops and changes nothing if a run would newly remove more than 10% of active licences or 50% of pending ones, unless a person re-runs it with `--allow-mass-removal` |
 
 Locally, `E2E_CHROMIUM_PATH` can point Playwright at an already-installed Chromium.
 
