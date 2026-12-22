@@ -134,3 +134,10 @@ The decisions below were all given in one answer. Arvin saw twenty-one questions
   - Principal words: Arvin, "Yes, one more round" (in the command center, 2026-12-22).
   - Alternatives rejected: closing PR #6 and replanning; merging with the Medium deferred.
 - **2026-12-22** · **H9, the GHCR packages are public**: no change was made. After the first publish (run 51067563504), both packages already showed Public because they take the repo's visibility, and an anonymous pull of `:staging` returns 200 (checked by the command center). Principal words: Arvin, "Yes to all" (D1 § 13 H9) and "yes all" (2026-12-22). Alternatives rejected: none.
+- **2026-12-22** · **"Yes to all nine"** (Arvin, in the command center, 2026-12-22), the parts for the lead:
+  - The D1 must-fix plan (`docs/plans/D1-vps-must-fix.md`) is approved. The role setup moves into `deploy/staging/create-roles.sh` and `create-roles.sql`, which have an explicit password guard, statement logging turned off for that session, and idempotent roles. `deploy/staging/test/create-roles.test.sh` runs in CI.
+  - The import memory limit is 1536 MB (`mem_limit: 1536m`), matching the 1.5 GB in setup step 6. The measured peak was 1.28 GB.
+  - The CLAUDE.md Commands change (the `pnpm import:tabc` line, and the dropped "on `feat/c0-contract`" note) is approved; the command center applies it.
+  - C1a's plan questions Q1–Q4 and Q6 are approved; the command center relayed them to C1a. On Q5 the lead's own answer stands: the schema amendment is the first commit of C1a's PR 1, under the lead's five conditions in `docs/plans/C1a-official-facts.md`.
+  - Why: the plans and the staged change were complete and sourced. These fixes are needed before any server setup step.
+  - Alternatives rejected: keeping the role setup as an inline snippet in `DEPLOYMENT.md`; no memory limit on the import.

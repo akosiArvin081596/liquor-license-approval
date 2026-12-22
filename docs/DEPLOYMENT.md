@@ -60,6 +60,7 @@ step at a time, through the production guard. Nothing in this repo logs in to th
 | `deploy/staging/systemd/*.service`, `*.timer` | `/etc/systemd/system/` |
 | `deploy/staging/nginx.conf.example` | `/etc/nginx/sites-available/liquor-staging` |
 | `deploy/staging/grants.sql` | not copied: it ships in the tools image |
+| `deploy/staging/create-roles.sh`, `create-roles.sql` | `/var/www/liquor-license-staging/` (setup step 5 only) |
 | (made on the server) | `/var/www/liquor-license-staging/.env`, mode 600, owned by `liquor` |
 | (written by the script) | `/var/www/liquor-license-staging/state/` |
 
@@ -84,7 +85,8 @@ SHA-256, never edited by hand on the server.
    database roles" below). On Postgres 16 the `public` schema belongs to the database owner, so
    making `liquor_migrate` the owner of the database makes it the schema's owner too.
 6. Check that the VPS has about 1.5 GB of memory free (`free -m`) for the import container: the
-   TABC import peaked at 1.28 GB RSS on 130K made-up rows (T2). The VPS headroom is not checked
+   TABC import peaked at 1.28 GB RSS on 130K made-up rows (T2), and the compose file caps the
+   `import` service at `mem_limit: 1536m`. The VPS headroom is not checked
    yet. Then `systemctl daemon-reload` and
    `systemctl enable --now liquor-staging-deploy.timer liquor-staging-import.timer`.
 7. DNS A record for the hostname to the VPS; the nginx vhost from the example; `nginx -t`;
@@ -110,30 +112,23 @@ interpolates, and `state/current.env` the pinned `APP_IMAGE` and `TOOLS_IMAGE`. 
 server's Compose version is not checked.)
 
 ### Creating the database roles (setup step 5)
-Run in the app directory, before the first deploy. `APP_IMAGE` and `TOOLS_IMAGE` are required by
-the compose file but unused here. The passwords go from `.env` into shell variables, on to the
-`db` container's environment, and into psql through `\getenv` on stdin, so they never appear on a
-command line, in the output or in shell history. psql 15+ has `\getenv`.
+Run once in the app directory, before the first deploy:
 ```bash
-(
-  set -eu
-  APP_PW="$(sed -n 's#^DATABASE_URL="\{0,1\}postgresql://liquor_app:\([^@]*\)@.*#\1#p' .env)"
-  MIGRATE_PW="$(sed -n 's#^MIGRATE_DATABASE_URL="\{0,1\}postgresql://liquor_migrate:\([^@]*\)@.*#\1#p' .env)"
-  [ -n "$APP_PW" ] && [ -n "$MIGRATE_PW" ]
-  export APP_PW MIGRATE_PW APP_IMAGE=none TOOLS_IMAGE=none
-  docker compose up -d --wait db
-  docker compose exec -T -e APP_PW -e MIGRATE_PW db \
-    sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
-\getenv app_pw APP_PW
-\getenv migrate_pw MIGRATE_PW
-\getenv db POSTGRES_DB
-CREATE ROLE liquor_migrate LOGIN PASSWORD :'migrate_pw';
-CREATE ROLE liquor_app LOGIN PASSWORD :'app_pw';
-ALTER DATABASE :"db" OWNER TO liquor_migrate;
-SQL
-)
+bash create-roles.sh
 ```
-The sed patterns and `\getenv` were checked locally with made-up values, not on the server.
+`create-roles.sh` reads the two passwords from `.env`. If either is missing or empty, it stops
+before touching Docker. It passes them to the `db` container's environment, and `create-roles.sql`
+reads them in psql through `\getenv` on stdin. So they never appear on a command line, in the
+output or in shell history; psql 15+ has `\getenv`.
+
+The SQL first sets `log_min_error_statement = panic` and `log_statement = 'none'` for its own
+session, so no statement, failed or not, writes a password to the database log. It creates each
+role only if it is missing, then sets its LOGIN and password. A re-run therefore succeeds, and it
+resets both passwords to the values in `.env`.
+
+`deploy/staging/test/create-roles.test.sh` checks the guard, the logging settings, a second run,
+both logins and the database owner on a scratch database with made-up passwords, in CI. It does
+not run on the server.
 
 ## Watching
 ```bash

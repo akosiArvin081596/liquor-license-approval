@@ -60,6 +60,8 @@ jobs:
             --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
       - name: Staging grants (made-up liquor_app role, dropped after)
         run: bash deploy/staging/test/grants.test.sh
+      - name: Staging role setup and import memory limit (made-up roles and passwords, dropped after)
+        run: bash deploy/staging/test/create-roles.test.sh
       - name: Seed scripts load under Node
         run: pnpm db:seed
       - name: Route types
