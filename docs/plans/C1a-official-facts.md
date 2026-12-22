@@ -47,6 +47,19 @@ Principal words: Deshorn, WhatsApp 2026-12-21 22:10 ET, "click on the lead and e
   - the legacy number was the two-letter type plus up to 7 digits.
 - **A1 is therefore not confirmed and probably wrong.** `licenseType + licenseId` would give two letters plus 9 digits, while `naix-2893` permit numbers are two letters plus about 6 digits. The likely key is `legacy_clp`, and possibly `license_id` for licences issued after AIMS. Settling it needs calls beyond the approved set; I have asked the command center (§ 12).
 
+**The second check, E1–E3** (Q7, approved 2026-12-22, Arvin "Yes to all three"; run about 09:40 ET; counts and shapes only, nothing written to disk, no identifier printed):
+- **E1:** `legacy_clp` is set on 78,691 of 129,508 licences (16,023 start with `MB`). Its shape is two letters plus 6 digits, or one letter, a space and 6 digits.
+- **E2:** in 2026-10, 12,121 of the 19,330 `MB` permit numbers in `naix-2893` are `MB` plus 9 characters, so licences issued under AIMS file under their type plus their 9-digit `license_id`.
+- **E3:** 22,965 distinct permit numbers in the 3-month window, against 34,483 MB, N, NB and NE licences in `7hf9-qc9f`:
+
+  | Licences | Count | Have `legacy_clp` | Match on type + `license_id` | Match on `legacy_clp` | Both | Either |
+  |---|---|---|---|---|---|---|
+  | All | 34,483 | 21,263 | 12,511 | 9,579 | 6 | 22,084 |
+  | First issued in the last 90 days | 559 | 0 | 282 | 0 | 0 | 282 |
+  | First issued in the last 30 days | 167 | 0 | 9 | 0 | 0 | 9 |
+- **So A1 holds for new licences:** type plus `license_id` is the key for every licence issued under AIMS, which includes every new lead. `legacy_clp` is a second key that only adds older licences (9,579) and no new ones. Together they cover 22,084 of the 22,965 permits (about 96%).
+- In the last 30 days only 9 of 167 new MB and N licences have receipts yet, because the first return comes later. By 90 days it is 282 of 559 (about 50%).
+
 **What this means for the join** (inference from the facts above):
 - The only exact key from a TABC licence into Comptroller data is the **permit number into `naix-2893`**. That row's taxpayer number then keys into `9cir-efmm`.
 - Mixed-beverage receipts exist only for permits that owe the mixed-beverage tax. So **bars and restaurants with MB, N, NB or NE permits can match; package stores, distributors and beer-and-wine-only permits will show "No public record found"** unless a name match is added (Q3). Which TABC codes file this tax: **not checked** (the live check's prefix counts answer it).
@@ -227,6 +240,11 @@ About 14 requests to data.texas.gov. They return field lists, counts and two key
         - The run stays within the 1536 MB import memory limit (PR #12).
      3. Made-up values in tests. No real `legacy_clp` value goes in fixtures, the PR or logs.
      4. The import is HIGH territory (owner names), so this part gets the HIGH review with the PR.
+
+   - **E1–E3 result (2026-12-22): `legacy_clp` is a key only for older licences.** The type plus `license_id` key covers every new lead.
+     - Recommendation, sent to the lead: build C1a on type plus `license_id` only. Add no `legacyClp` column now, so `License`, T2's import and the NORMAL tier are untouched, and there is no 130K-row rewrite.
+     - `legacyClp` becomes a follow-up if Deshorn wants facts on older licences (about 9,600 more matches).
+     - Waiting on the lead's call. The build of the new tables goes ahead meanwhile, since it doesn't depend on it.
 
 ## 12. Not checked
 - The field names of `naix-2893` and `9cir-efmm` beyond `tabc_permit_number`; the permit-number format; the size of a month in `naix-2893`; the row count of `9cir-efmm` (all answered by Q2).
