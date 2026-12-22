@@ -107,6 +107,11 @@ deploy() {
     log "FAILED: migrate exited non-zero; the running app is unchanged"
     return 1
   fi
+  # As the owner, after every migrate, so tables a migration adds reach liquor_app (L4).
+  if ! compose run --rm migrate node_modules/.bin/prisma db execute --file deploy/staging/grants.sql; then
+    log "FAILED: grants.sql exited non-zero; the running app is unchanged"
+    return 1
+  fi
   if compose up -d app && healthy; then
     if [ -n "$old_app" ]; then
       write_state "$PREVIOUS" "$old_app" "$old_tools"

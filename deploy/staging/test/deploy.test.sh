@@ -37,6 +37,7 @@ case "$1 ${2:-}" in
     ;;
   "compose "*)
     case "$*" in
+      *"run --rm migrate "*"db execute --file deploy/staging/grants.sql"*) [ "${STUB_GRANTS:-ok}" = ok ] || exit 1 ;;
       *"run --rm migrate"*) [ "${STUB_MIGRATE:-ok}" = ok ] || exit 1 ;;
     esac
     ;;
@@ -95,6 +96,10 @@ test_new_digest_deploys_and_records_it() {
   fi
   grep -q "compose .*run --rm migrate | APP_IMAGE=$APP_REPO@$D2" "$WORK/calls.log" || fail "new digest: migrate not run on the new images"
   grep -q "compose .*up -d app | APP_IMAGE=$APP_REPO@$D2" "$WORK/calls.log" || fail "new digest: app not started on the new image"
+  local order
+  order="$(grep -E 'compose .*(run --rm migrate|up -d app)' "$WORK/calls.log" | sed -E 's/.*(db execute --file deploy\/staging\/grants\.sql|run --rm migrate|up -d app).*/\1/' | tr '\n' ',')"
+  [ "$order" = "run --rm migrate,db execute --file deploy/staging/grants.sql,up -d app," ] ||
+    fail "new digest: expected migrate, then grants.sql, then the app; got: $order"
   grep -q "^APP_IMAGE=$APP_REPO@$D2$" "$WORK/app/state/current.env" || fail "new digest: current.env not updated"
   grep -q "^APP_IMAGE=$APP_REPO@$D1$" "$WORK/app/state/previous.env" || fail "new digest: previous.env does not hold the old digest"
   teardown
@@ -130,6 +135,19 @@ test_failed_migrate_leaves_the_app_alone() {
   teardown
 }
 
+test_failed_grants_leaves_the_app_alone() {
+  setup
+  seed_current "$D1"
+  if STUB_APP_DIGEST="$D2" STUB_TOOLS_DIGEST="$D2" STUB_GRANTS=fail run_script deploy; then
+    fail "grants failure: exit zero"
+  fi
+  if grep -q 'up -d app' "$WORK/calls.log"; then
+    fail "grants failure: the app was restarted"
+  fi
+  grep -q "^APP_IMAGE=$APP_REPO@$D1$" "$WORK/app/state/current.env" || fail "grants failure: current.env changed"
+  teardown
+}
+
 test_import_uses_the_deployed_tools_image() {
   setup
   seed_current "$D1"
@@ -152,6 +170,7 @@ test_unchanged_digest_is_a_no_op
 test_new_digest_deploys_and_records_it
 test_failed_health_check_goes_back_to_previous_digest
 test_failed_migrate_leaves_the_app_alone
+test_failed_grants_leaves_the_app_alone
 test_import_uses_the_deployed_tools_image
 test_import_before_any_deploy_fails
 

@@ -11,7 +11,7 @@ step at a time, through the production guard. Nothing in this repo logs in to th
   - `ghcr.io/akosiarvin081596/liquor-license-approval-app:<sha>`: the `runner` stage, the
     standalone Next.js server;
   - `ghcr.io/akosiarvin081596/liquor-license-approval-tools:<sha>`: the `builder` stage, with the
-    Prisma CLI, used for `migrate` and `import`.
+    Prisma CLI and `deploy/staging/grants.sql`, used for `migrate` and `import`.
 
   It then moves the `:staging` tag of both to the digests it just pushed. No secret is baked into
   either image.
@@ -20,18 +20,32 @@ step at a time, through the production guard. Nothing in this repo logs in to th
   1. takes a lock, so a deploy and an import never overlap;
   2. pulls both `:staging` tags and compares their digests with `state/current.env`; if they
      match, it stops (`no change`);
-  3. pulls both images by digest and runs `migrate` (`prisma migrate deploy`);
+  3. pulls both images by digest and runs `migrate` (`prisma migrate deploy`), then
+     `grants.sql` (`prisma db execute`), both as the owner role (see "Database roles");
   4. starts `app` on the new image and waits up to 60 s for
      `http://127.0.0.1:3110/sign-in` to return 200;
   5. on success, records the digests (`state/current.env`, the old ones in
      `state/previous.env`) and removes this app's older images, keeping the previous one;
   6. on failure, starts `app` again on the previous digest and logs `rolled back`. A failed
-     `migrate` leaves the running app alone.
+     `migrate` or `grants.sql` leaves the running app alone.
 - **Import (VPS):** the `liquor-staging-import.timer` runs `liquor-staging-deploy import` daily at
   12:00 UTC. It runs `docker compose run --rm import` on the deployed tools image.
 - **Network:** Postgres is on an internal network with no published port. The app listens on
   `127.0.0.1:3110` only, behind nginx and certbot. nginx overwrites `X-Forwarded-For` with the
   client address; the app's sign-in rate limit keys on it (`src/lib/auth.ts`, `advanced.ipAddress`).
+
+## Database roles (D1 plan § 14, L4)
+- `liquor_migrate` owns the staging database and its `public` schema. Only `migrate` connects as
+  it (`MIGRATE_DATABASE_URL`), to run `prisma migrate deploy` and `grants.sql`. Not a superuser.
+- `liquor_app` owns nothing. `app` and `import` connect as it (`DATABASE_URL`). `grants.sql`
+  gives it read and write on every table, but only `SELECT` and `INSERT` on `"AuditLog"`, and
+  nothing on `_prisma_migrations`. Not being the owner, it can't disable the AuditLog trigger.
+- The Postgres bootstrap superuser (`POSTGRES_USER`) is used only to create the two roles.
+- `app`, `import` and `migrate` list their variables in `docker-compose.yml` instead of reading
+  the whole `.env`, so the owner's URL reaches only `migrate`. A new variable the app needs is
+  added there as well as in `.env`.
+- Checked by `deploy/staging/test/grants.test.sh` in CI, which makes a throwaway `liquor_app`
+  role on the CI database and drops it.
 
 ## Files
 | Repo file | On the VPS |
@@ -40,6 +54,7 @@ step at a time, through the production guard. Nothing in this repo logs in to th
 | `deploy/staging/liquor-staging-deploy.sh` | `/usr/local/bin/liquor-staging-deploy` (root-owned, mode 755) |
 | `deploy/staging/systemd/*.service`, `*.timer` | `/etc/systemd/system/` |
 | `deploy/staging/nginx.conf.example` | `/etc/nginx/sites-available/liquor-staging` |
+| `deploy/staging/grants.sql` | not copied: it ships in the tools image |
 | (made on the server) | `/var/www/liquor-license-staging/.env`, mode 600, owned by `liquor` |
 | (written by the script) | `/var/www/liquor-license-staging/state/` |
 
@@ -53,24 +68,37 @@ SHA-256, never edited by hand on the server.
 3. Copy the files in the table above.
 4. Write `.env` with `umask 077`, values generated on the server with `openssl rand` and never
    printed:
-   - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`;
-   - `DATABASE_URL` (host `db`, port 5432);
+   - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` (the bootstrap superuser);
+   - `DATABASE_URL` as `liquor_app` and `MIGRATE_DATABASE_URL` as `liquor_migrate` (both host
+     `db`, port 5432, database `POSTGRES_DB`), each with its own password;
    - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL`
      (`https://liquor-staging.alchemydev.io`);
    - `SOCRATA_APP_TOKEN`, once Arvin has stored it (optional).
-5. `systemctl daemon-reload`, then `systemctl enable --now liquor-staging-deploy.timer liquor-staging-import.timer`.
-6. DNS A record for the hostname to the VPS; the nginx vhost from the example; `nginx -t`;
+5. Create the two roles. Start only `db` (`APP_IMAGE` and `TOOLS_IMAGE` are required by the
+   compose file but unused here): `APP_IMAGE=none TOOLS_IMAGE=none docker compose up -d db`.
+   Then, in `APP_IMAGE=none TOOLS_IMAGE=none docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
+   (the variables expand inside the container):
+   `CREATE ROLE liquor_migrate LOGIN;`, `CREATE ROLE liquor_app LOGIN;`,
+   `ALTER DATABASE <POSTGRES_DB> OWNER TO liquor_migrate;` (on Postgres 16 the `public` schema
+   belongs to the database owner), then `\password liquor_migrate` and `\password liquor_app`,
+   typing the passwords from `.env` at the prompt so they never sit on a command line.
+6. `systemctl daemon-reload`, then `systemctl enable --now liquor-staging-deploy.timer liquor-staging-import.timer`.
+7. DNS A record for the hostname to the VPS; the nginx vhost from the example; `nginx -t`;
    reload; `certbot --nginx -d liquor-staging.alchemydev.io`.
-7. First admin (Arvin's step), in the app directory after the first deploy:
-   `docker compose --env-file state/current.env run --rm -e FIRST_ADMIN_EMAIL -e FIRST_ADMIN_NAME -e FIRST_ADMIN_PASSWORD migrate node prisma/seed/first-admin.ts`.
+8. First admin (Arvin's step), in the app directory after the first deploy:
+   `docker compose --env-file .env --env-file state/current.env run --rm -e FIRST_ADMIN_EMAIL -e FIRST_ADMIN_NAME -e FIRST_ADMIN_PASSWORD import node prisma/seed/first-admin.ts`.
    `-e NAME` with no value passes it from the shell environment, so no value is on the command
-   line; pass whichever `FIRST_ADMIN_*` values the script's header lists. The `migrate` and
-   `import` services read the same `.env` as the app (`env_file: .env`), so the script gets
-   `BETTER_AUTH_URL` (`https://liquor-staging.alchemydev.io`) to build the one-time link. Then TOTP
-   enrollment at first sign-in.
+   line; pass whichever `FIRST_ADMIN_*` values the script's header lists. It runs in the `import`
+   service, as `liquor_app`, which also gets `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
+   (`https://liquor-staging.alchemydev.io`) to build the one-time link. Then TOTP enrollment at
+   first sign-in.
 
-Any manual `docker compose` command in the app directory takes `--env-file state/current.env`,
-which supplies the pinned `APP_IMAGE` and `TOOLS_IMAGE`; without it compose refuses to start.
+Any manual `docker compose` command in the app directory takes
+`--env-file .env --env-file state/current.env`: `.env` supplies the values the compose file
+interpolates, and `state/current.env` the pinned `APP_IMAGE` and `TOOLS_IMAGE`. A single
+`--env-file state/current.env` replaces `.env`, and compose then refuses to start. (Two
+`--env-file` flags, the later one winning, checked locally with Docker Compose 5.2.0; the
+server's Compose version is not checked.)
 
 ## Watching
 ```bash
