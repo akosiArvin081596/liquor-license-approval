@@ -1,11 +1,11 @@
 # nginx vhost for Liquor License staging (docs/DEPLOYMENT.md). Copy to
 # /etc/nginx/sites-available/liquor-staging, link it into sites-enabled, run `nginx -t`,
-# reload, then `certbot --nginx -d liquor-staging.alchemydev.io` adds the HTTPS server
+# reload, then `certbot --nginx -d liquor-staging.abedubas.dev` adds the HTTPS server
 # and the http-to-https redirect.
 server {
     listen 80;
     listen [::]:80;
-    server_name liquor-staging.alchemydev.io;
+    server_name liquor-staging.abedubas.dev;
 
     client_max_body_size 1m;
 
