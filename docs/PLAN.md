@@ -1,6 +1,6 @@
 # Liquor License Approval · plan (phased: Texas on staging first, then more states, then contacts)
 
-Status: **phased re-plan 2026-12-22, waiting on Arvin's approval** (questions in section 9).
+Status: **phased re-plan approved 2026-12-22** (Arvin, "Yes to all 16"; section 9 and `docs/decisions.md`). Phase A is being built: the C0 trim first.
 - Arvin said "Yes, re-plan in phases" (2026-12-22, relayed by the Liquor License command center; `docs/decisions.md`).
 - The earlier one-phase plan (Texas lead tool, approved 2026-12-21) stays in git history: `docs/PLAN.md` at 2334298. Its decisions stand unless this plan names a change (section 8).
 - The tracker plan before that: `docs/PLAN.md` at b72fa8a.
@@ -130,15 +130,26 @@ Source: [TABC license and permit descriptions](https://www.tabc.texas.gov/licens
 - **T4 Export** (CSV of the current filter, each export audit-logged, outreach-rules notice). **Tier raised to HIGH**, per the project data rule "exports (each one audit-logged)" (section 8).
 - **D2 Production deploy**, its own plan file, on Arvin's yes.
 
-### Phase B · Florida, New York and New Jersey (pending research)
-- **Status: pending research.** The command center started a separate read-only research session on FL, NY and NJ public licence data and on email and phone sources, with cost, legal and privacy notes. Its report lands in `chat-summaries/liquor-license-approval/`.
-- **Tier:** the research is LOW. Each state build is planned after the report: NORMAL for a public-data adapter unless the data or terms raise it to HIGH.
-- **Expected shape (to confirm):** one importer per state into the same tables, with an additive migration adding the source and state, and a state filter in the portal. No scraping where the state's terms forbid it.
+### Phase B · New York, then Florida, then New Jersey (research in; order approved)
+- **Research:** `chat-summaries/liquor-license-approval/2026-12-22-0046-ET-liquor-license-approval-research-state-data-contacts.md` (read-only, 2026-12-22). **Order approved** (Arvin, "Yes to all 16", item 12): NY, then FL, then NJ.
+- **Tier:** each state is its own slice and plan file. HIGH while it stores owner or legal names (project data rule).
+- **B1 New York.** data.ny.gov SODA, the same pattern as Texas:
+  - `9s3h-dpkz` Current Liquor Authority Active Licenses (metadata checked by the command center: rows updated 2026-12-22 01:35Z; fields include `originalissuedate`, `legalname`, `dba`, `actualaddressofpremises`, `city`, `zipcode`, `premisescounty`, `type`, `class`; no phone or email);
+  - `f8i8-k2gm` Current Pending Licenses (metadata per the research report; not checked by the lead).
+  - Gaps: no mailing address; the owner is the legal name (often an LLC). Terms: OPEN-NY Terms of Use, any lawful use; whether its bot clause binds SODA API use is not checked.
+  - Shape: the T2 importer made generic over a per-state field map; an additive migration adds the state (and source) to `License`, `PendingApplication` and `ImportRun`; a state filter in the portal; NY's own category mapping.
+- **B2 Florida.** DBPR ABT reportedly publishes daily CSV extracts (licensee and daily activity files). **Not checked:** the site sits behind a Cloudflare check. A read-only helper reads the public-records, layout and ReadMe pages in Arvin's signed-in Chrome first (item 13; it stops if a challenge shows). Import by file download, never a lookup tool.
+- **B3 New Jersey,** labelled "monthly". Only `.xlsx` listings on the Licensing Reports page and a lookup tool; retail licences are issued by municipalities. "New in 30 days" only by comparing snapshots, unless the listing carries an issue date (not checked).
+- No scraping where a state's terms forbid it, and no getting past bot checks.
 
 ### Phase C · Emails, phones and points of contact (placeholder)
 - **Tier: HIGH** (personal data of business owners, often individuals; paid vendor; outreach law: TCPA, CAN-SPAM, Texas ch. 302/304).
-- **Status: placeholder, waiting on Arvin's yes.** Nothing is researched, bought or built here until then. The Phase B research report covers the sources, cost and legal notes that this plan will need.
-- **Likely shape (inference):** reuse DOX's Apollo/Hunter enrichment pattern. A paid API is a new vendor and a dependency ask; keys are secrets Arvin creates.
+- **Status: placeholder; its own HIGH plan file still needs writing and Arvin's yes.** Nothing is bought or built until then. The research report (Q2, Q3) holds the sources, cost and legal notes.
+- **Settled so far** (Arvin, "Yes to all 16", items 14–16):
+  - **No reuse of DOX's Apollo key** (Apollo's standard terms: "internal business use only"). The plan compares the client's own provider accounts, an Apollo Custom plan or written OK, and a business-data licence that allows display (e.g. Data Axle).
+  - **Business main lines first;** owner cell phones only after the client confirms in writing that it handles DNC scrubbing and consent.
+  - **On demand, per lead, audit-logged, with a monthly cap Arvin sets;** never bulk enrichment.
+- DOX's enrichment code is a pattern to learn from (Apollo match, Hunter and Snov by domain, caches and cooldowns), not an account to share. A paid API is a new vendor and a dependency ask; keys are secrets Arvin creates.
 
 ### Out of scope until a later yes
 - Contacting anyone from the app (calls, texts, emails).
@@ -170,6 +181,7 @@ Source: [TABC license and permit descriptions](https://www.tabc.texas.gov/licens
 - **Project CLAUDE.md:** the scope and out-of-scope lines change (staged separately; question 7).
 
 ## 9. Questions for Arvin (numbered, recommendation first)
+**All approved 2026-12-22 as recommended** (Arvin, "Yes to all 16"; `docs/decisions.md`). Kept below as asked.
 1. **Go on the C0 trim build now?** Deshorn's Dec 21 words read as his feedback, and he wants a link. Recommend **yes**: the lead builds it inline today.
 2. **Approve this phased plan** (Phase A as in section 5, with T3 in wave 1, T2/T3/T4 raised to HIGH, T4 and production moved to A2; Phases B and C as placeholders)? Recommend **yes**.
 3. **Staging holds the real public TABC data and Deshorn's real account**, handled like production? Recommend **yes**: it's the only way he sees real leads, and the records are public.
